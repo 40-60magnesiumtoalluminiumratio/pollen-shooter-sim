@@ -51,18 +51,4 @@ Not modelled: ball-to-ball collisions, and the variation across the cell's width
 3. Enter the rpm and rise in "Calibrate grip efficiency".
 4. Put the deflector back. Compare where real shots land with the sim, and adjust the deflector's bounciness until they match.
 
-## Repo layout
-
-```
-index.html            built standalone page (open this)
-src/app.html          page, UI and rendering
-src/sim.js            physics core (also runs in Node)
-src/cad.jpg           our shooter cross-section sketch (overlay)
-build.py              inlines src/ into index.html
-test/sweep.js         node test/sweep.js: scoring sweep from the command line
-tools/step_parts.py   lists parts + bounding boxes from any STEP assembly (no CAD kernel needed)
-```
-
-After editing anything in `src/`, run `python3 build.py`.
-
 STEP files are git-ignored (they're 40–55 MB). Keep them in the team drive.
