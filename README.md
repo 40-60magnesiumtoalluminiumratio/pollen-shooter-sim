@@ -4,7 +4,9 @@ A browser simulation of #32893 turret shooter.
 
 It models two opposing 72 mm 30A wheels, the deflector, the transfer (storage → gate → star wheel → wheels) and the raised hive cell.
 
-Open `index.html` in any browser. It's a single file with no install or server.
+**Live:** https://40-60magnesiumtoalluminiumratio.github.io/pollen-shooter-sim/
+
+Or open `index.html` in any browser. It's a single file with no install or server.
 
 ## What it does
 
