@@ -42,7 +42,7 @@ Not modelled: ball-to-ball collisions, and the variation across the cell's width
 - The ball rises up the turret axis.
 
 **Still guesses (measure these on the robot):**
-- grip efficiency (0.65, estimated for 3.5 mm of squeeze per side)
+- grip efficiency (0.32, back-calculated from the robot scoring at 4900 rpm from its 95 cm orbit)
 - exit height above the tiles (25 cm)
 - deflector and hive bounciness
 

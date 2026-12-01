@@ -2,11 +2,11 @@
 // Shooter-local origin = centre of the ball as it leaves the roller nip.
 const G = 9.81, RHO = 1.2;
 const DEFAULTS = {
-  rpm: 2600, eta: 0.65, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72, growth: 5,
+  rpm: 4900, eta: 0.32, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72, growth: 5,
   defAngle: 76, defLen: 104, defPx: -55, defPy: 67, eDef: 0.55, muDef: 0.35,
   ballD: 71, ballM: 25, Cd: 0.47, magnus: 1, eHive: 0.45,
-  dist: 120, exitH: 25, side: 1,
-  J: 1200, motFree: 6000, motStall: 0.105, motFric: 0.004, drainK: 0, kP: 12, tol: 100, gateDelay: 0.3, vT: 1.0, nBalls: 3,
+  dist: 128, exitH: 25, side: 1,
+  J: 1200, motFree: 6000, motStall: 0.105, motFric: 0.004, drainK: 0, kP: 12, tol: 30, gateDelay: 0.3, vT: 1.0, nBalls: 3,
 };
 
 function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
