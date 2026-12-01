@@ -6,7 +6,7 @@ const DEFAULTS = {
   defAngle: 67.5, defLen: 104, defPx: -62, defPy: 67, eDef: 0.55, muDef: 0.35,
   ballD: 71, ballM: 25, Cd: 0.47, magnus: 1, eHive: 0.45,
   dist: 170, exitH: 25, side: 1,
-  J: 1200, motFree: 6000, motStall: 0.105, motFric: 0.004, kP: 12, tol: 100, gateDelay: 0.3, vT: 1.0, nBalls: 3,
+  J: 1200, motFree: 6000, motStall: 0.105, motFric: 0.004, drainK: 0, kP: 12, tol: 100, gateDelay: 0.3, vT: 1.0, nBalls: 3,
 };
 
 function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
@@ -121,8 +121,10 @@ function rollerStep(rl, p, dt, on) {
   }
 }
 // energy pulled out of the rollers by one ball (slip losses scale with 1/eta)
+// drainK > 0: measured burst load factor from ShooterIdent, energy per ball (both wheels) = drainK · m · surface speed²
 function rollerDrain(rl, p, v0, om) {
-  const m = p.ballM / 1000, r = p.ballD / 2000, E = (0.5 * m * v0 * v0 + 0.5 * (2 / 3) * m * r * r * om * om) / p.eta, J = p.J * 1e-7;
+  const m = p.ballM / 1000, r = p.ballD / 2000, vs = v0 / p.eta, J = p.J * 1e-7;
+  const E = p.drainK > 0 ? p.drainK * m * vs * vs : (0.5 * m * v0 * v0 + 0.5 * (2 / 3) * m * r * r * om * om) / p.eta;
   for (const k of ['L', 'R']) rl[k] = Math.sqrt(Math.max(0, rl[k] * rl[k] - E / J));
 }
 const rpmOf = w => w * 30 / Math.PI;

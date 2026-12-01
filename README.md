@@ -58,6 +58,13 @@ Copy it into `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/`, then:
 2. Start the OpMode and press A to test each wheel (B skips one). Each wheel takes about a minute.
 3. Type the results from the Driver Station into the sim's **Motors and feed** section.
 
+After both wheels, the OpMode offers a **burst test**:
+1. Load balls (4 by default; dpad left/right to change) and set the speed (4500 rpm by default; dpad up/down).
+2. Press X. It holds both wheels at speed with velocity control, opens the `gate` servo, starts the `intake` after 0.3 s (your TeleOp's sequence) and fires them all.
+3. It reports energy per ball, the **burst load factor** to type into the sim, the rpm dip per ball, lowest rpm, time between shots, recovery time, peak current and battery sag.
+
+The burst test works out energy per ball as the motors' energy above their steady draw minus the change in wheel kinetic energy, using the inertia and motor constants measured just before. Tested on a simulated burst, it recovers the load within about 3%.
+
 Every sample is also saved to `/sdcard/FIRST/shooter_ident.csv` on the Control Hub.
 
 How it works:

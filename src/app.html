@@ -138,7 +138,7 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 <li>Exit speed = grip efficiency × average wheel surface speed (72 mm wheel: 3770 mm/s per 1000 rpm). A speed difference between the rollers adds spin; equal speeds give none.</li>
 <li>The ball is treated as a hollow 25 g shell (a solid polyethylene ball this size would weigh about 180 g). Quadratic air drag and Magnus lift act in flight; light balls slow down a lot.</li>
 <li>Deflector and hive contacts use restitution plus Coulomb friction, so a glancing hit spins the ball up.</li>
-<li>Each wheel has its own DC motor model under a feedforward + P velocity loop, like your RUN_USING_ENCODER setup. The defaults are REV HD Hex datasheet values (6000 rpm free, 0.105 N·m stall) and an estimated inertia. Run the <code>ShooterIdent</code> OpMode from the repo to measure your real inertia, free speed, stall torque and friction, then type them into Motors and feed. Energy removed per ball = ball kinetic energy ÷ grip efficiency.</li>
+<li>Each wheel has its own DC motor model under a feedforward + P velocity loop, like your RUN_USING_ENCODER setup. The defaults are REV HD Hex datasheet values (6000 rpm free, 0.105 N·m stall) and an estimated inertia. Run the <code>ShooterIdent</code> OpMode from the repo to measure your real inertia, free speed, stall torque and friction, then type them into Motors and feed. Energy each ball removes from the wheels is the measured burst load factor × ball mass × wheel surface speed², from the OpMode's burst test. Until you measure it, the sim estimates it as ball kinetic energy ÷ grip efficiency (about 0.5 × grip).</li>
 <li>Feed follows your TeleOp: wait for both rollers inside tolerance, open the gate, start the intake after the gate delay, and keep pushing balls through.</li>
 <li>The hive comes from the official field STEP: pivot 111.65 cm above the tiles at the hive centre, beam tilted 30°, each cell a pentagon-section tube 52 cm wide and 37.5 cm tall running 0.24–0.54 m out along the beam, closed at the inner end and open at the outer end. The raised cell's mouth faces outward and 30° up, centred 151 cm high and 40 cm from the hive centre.</li>
 <li>The side view is a slice through the middle of the cell. Near the cell's sides the roof is lower (about 20 cm above the floor instead of 37.5 cm), so a shot that only just clears the roof here would hit it off-centre. The A-frame legs, at the ends of the cell, are drawn but don't collide. The hive base keeps robots at least 49.5 cm from the hive centre.</li>
@@ -173,6 +173,7 @@ const SL = [
  ['Motors and feed', [
   ['J','Inertia per wheel side',100,10000,10,'g·cm²'],['motFree','Motor free speed @12 V',3000,7000,10,'rpm'],
   ['motStall','Motor stall torque @12 V',0.03,0.3,0.001,'N·m'],['motFric','Friction torque',0,0.03,0.0005,'N·m'],
+  ['drainK','Burst load factor (0 = estimate from grip)',0,1.5,0.01,''],
   ['kP','Velocity loop P gain',0,60,1,''],
   ['tol','Ready tolerance',20,500,10,'rpm'],['gateDelay','Gate → intake delay',0,1,0.05,'s'],
   ['vT','Transfer speed',0.2,3,0.05,'m/s'],['nBalls','Balls loaded',1,4,1,'']]],

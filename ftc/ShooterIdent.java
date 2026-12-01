@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
@@ -32,6 +33,12 @@ import java.util.Locale;
  * and prints the numbers to type into the sim's "Motors and feed" section:
  *   inertia per side (g·cm²), motor free speed @12 V, stall torque @12 V, friction torque.
  *
+ * Then an optional BURST TEST: load balls, hold both wheels at a target rpm with velocity control
+ * (like the TeleOp), open the gate, run the intake and fire them all. From speed, current and the
+ * inertia/motor constants measured above it reports how much energy each ball takes out of the
+ * wheels (the "burst load factor" for the sim), the rpm dip per ball, the lowest rpm, the time
+ * between shots and how long the wheels take to recover.
+ *
  * Each wheel takes about a minute (mostly waiting for the coast-down).
  * Every sample is also written to /sdcard/FIRST/shooter_ident.csv.
  *
@@ -49,6 +56,15 @@ public class ShooterIdent extends LinearOpMode {
     static final double[] STEADY_POWERS = {0.25, 0.4, 0.55, 0.7, 0.85, 1.0};
     static final double SETTLE_S = 3.0, AVERAGE_S = 0.6, SPINUP_S = 4.0, COAST_MAX_S = 25.0, COAST_STOP_RPM = 1200;
     static final double NOMINAL_V = 12.0;
+    // ---- burst test (values from PedroTeleShooterRED) ----
+    static final String GATE_NAME = "gate", INTAKE_NAME = "intake";
+    static final double GATE_CLOSED = 200.0 / 270.0, GATE_OPEN = 260.0 / 270.0, GATE_OPEN_DELAY_S = 0.3;
+    static final double INTAKE_POWER = 1.0, FEED_S = 2.0;
+    static final double BURST_RPM = 4500, RPM_TOLERANCE = 100;
+    static final int BURST_BALLS = 4;
+    static final double BALL_MASS_KG = 0.025, WHEEL_RADIUS_M = 0.036;
+    // fallbacks if a wheel's ident was skipped: REV HD Hex datasheet + an estimated inertia
+    static final double DEFAULT_KE = 12.0 / (6000 * Math.PI / 30), DEFAULT_J = 1200e-7;
 
     private List<LynxModule> hubs;
     private VoltageSensor battery;
@@ -87,11 +103,15 @@ public class ShooterIdent extends LinearOpMode {
             if (run) results[i] = identify(i, motors[i]);
         }
         for (DcMotorEx m : motors) m.setPower(0);
+
+        Burst.Result burst = opModeIsActive() ? burstTest(motors, results) : null;
+        for (DcMotorEx m : motors) m.setPower(0);
         String file = saveCsv();
 
         while (opModeIsActive()) {
             telemetry.addLine("Done. Type these into the sim (Motors and feed):");
             showResults(results);
+            showBurst(burst);
             telemetry.addData("Raw log", file);
             telemetry.update();
             idle();
@@ -152,6 +172,108 @@ public class ShooterIdent extends LinearOpMode {
         stopWheel(motor);
 
         return Analysis.analyze(steady, coast, spin);
+    }
+
+    // ------------------------------------------------------------ burst test
+    private Burst.Result burstTest(DcMotorEx[] motors, Analysis.Result[] res) {
+        double rpm = BURST_RPM; int balls = BURST_BALLS;
+        boolean pu = false, pd = false, pl = false, pr = false;
+        while (opModeIsActive()) {
+            telemetry.addLine("BURST TEST — load balls into storage, gate closed, hands clear.");
+            telemetry.addData("Target rpm", "%.0f   (dpad up/down)", rpm);
+            telemetry.addData("Balls loaded", "%d   (dpad left/right)", balls);
+            telemetry.addLine("X = fire the burst, B = skip");
+            showResults(res);
+            telemetry.update();
+            if (gamepad1.dpad_up && !pu) rpm = Math.min(6000, rpm + 100);
+            if (gamepad1.dpad_down && !pd) rpm = Math.max(1000, rpm - 100);
+            if (gamepad1.dpad_right && !pr) balls = Math.min(6, balls + 1);
+            if (gamepad1.dpad_left && !pl) balls = Math.max(1, balls - 1);
+            pu = gamepad1.dpad_up; pd = gamepad1.dpad_down; pl = gamepad1.dpad_left; pr = gamepad1.dpad_right;
+            if (gamepad1.b) return null;
+            if (gamepad1.x) break;
+            idle();
+        }
+        if (!opModeIsActive()) return null;
+
+        Servo gate = hardwareMap.get(Servo.class, GATE_NAME);
+        DcMotor intake = hardwareMap.get(DcMotor.class, INTAKE_NAME);
+        intake.setDirection(DcMotorSimple.Direction.FORWARD);
+        intake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        intake.setPower(0);
+        gate.setPosition(GATE_CLOSED);
+
+        double tps = rpm / 60.0 * TICKS_PER_REV, targetW = rpm * Math.PI / 30, tolW = RPM_TOLERANCE * Math.PI / 30;
+        for (DcMotorEx m : motors) {
+            m.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+            m.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            m.setVelocity(tps);
+        }
+        // spin up and wait until both wheels are inside tolerance, then settle
+        status("both wheels", "spinning up to " + (int) rpm + " rpm");
+        long start = System.nanoTime();
+        while (opModeIsActive() && secondsSince(start) < 8) {
+            refresh();
+            if (Math.abs(omega(motors[0]) - targetW) < tolW && Math.abs(omega(motors[1]) - targetW) < tolW) break;
+            idle();
+        }
+        pause(1.0);
+
+        List<double[]> s = new ArrayList<>();    // {t, w1, w2, i1, i2, volts, phase}
+        start = System.nanoTime();
+        double vb = battery.getVoltage(); int k = 0;
+        double tGate = -1, tFeedEnd = -1, tQuiet = -1;
+        status("both wheels", "BURST");
+        while (opModeIsActive()) {
+            refresh();
+            double t = secondsSince(start);
+            double w1 = omega(motors[0]), w2 = omega(motors[1]);
+            double i1 = motors[0].getCurrent(CurrentUnit.AMPS), i2 = motors[1].getCurrent(CurrentUnit.AMPS);
+            if (k++ % 5 == 0) vb = battery.getVoltage();
+            int phase = tGate < 0 ? 0 : 1;
+            s.add(new double[]{t, w1, w2, i1, i2, vb, phase});
+            String ph = phase == 0 ? "burst-baseline" : "burst";
+            log(MOTOR_NAMES[0], ph, t, w1, i1, vb, -1);
+            log(MOTOR_NAMES[1], ph, t, w2, i2, vb, -1);
+
+            if (tGate < 0 && t >= 0.8) { tGate = t; gate.setPosition(GATE_OPEN); }
+            if (tGate >= 0 && tFeedEnd < 0 && t >= tGate + GATE_OPEN_DELAY_S) intake.setPower(INTAKE_POWER);
+            if (tGate >= 0 && tFeedEnd < 0 && t >= tGate + GATE_OPEN_DELAY_S + FEED_S) {
+                tFeedEnd = t; intake.setPower(0); gate.setPosition(GATE_CLOSED);
+            }
+            if (tFeedEnd >= 0) {
+                boolean in = Math.abs(w1 - targetW) < tolW && Math.abs(w2 - targetW) < tolW;
+                if (!in) tQuiet = -1; else if (tQuiet < 0) tQuiet = t;
+                if ((tQuiet >= 0 && t - tQuiet > 0.5) || t - tFeedEnd > 4) break;
+            }
+        }
+        intake.setPower(0);
+        gate.setPosition(GATE_CLOSED);
+        for (DcMotorEx m : motors) { m.setVelocity(0); m.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER); stopWheel(m); }
+
+        double[] ke = new double[2], J = new double[2];
+        for (int i = 0; i < 2; i++) {
+            boolean ok = res[i] != null && res[i].ok;
+            ke[i] = ok ? res[i].ke : DEFAULT_KE;
+            J[i] = ok ? res[i].jMedian : DEFAULT_J;
+        }
+        Burst.Result b = Burst.analyze(s, ke, J, balls, targetW, tolW, BALL_MASS_KG, WHEEL_RADIUS_M);
+        b.usedDefaults = res[0] == null || !res[0].ok || res[1] == null || !res[1].ok;
+        return b;
+    }
+
+    private void showBurst(Burst.Result b) {
+        if (b == null) return;
+        telemetry.addLine("— burst —");
+        if (!b.ok) { telemetry.addData("  problem", b.message); return; }
+        telemetry.addData("  Burst load factor (sim)", "%.2f", b.loadFactor);
+        telemetry.addData("  Energy per ball", "%.2f J  (%d balls, %.0f rpm)", b.energyPerBall, b.balls, b.targetRpm);
+        telemetry.addData("  Dips seen", "%d  (avg drop %.0f rpm, lowest %.0f rpm)", b.dips, b.avgDropRpm, b.minRpm);
+        telemetry.addData("  Time between shots", "%.0f ms", b.avgGap * 1000);
+        telemetry.addData("  Recovery after last ball", "%s", Double.isNaN(b.recovery) ? "not within 4 s" : String.format(Locale.US, "%.0f ms", b.recovery * 1000));
+        telemetry.addData("  Peak current", "%.1f A / %.1f A, battery low %.1f V", b.peakAmps[0], b.peakAmps[1], b.minVolts);
+        telemetry.addData("  Wheel split", "%.0f%% / %.0f%% of the energy", 100 * b.share[0], 100 * (1 - b.share[0]));
+        if (b.usedDefaults) telemetry.addLine("  (a wheel's ident was skipped: used datasheet values for it)");
     }
 
     // ------------------------------------------------------------ helpers
@@ -311,6 +433,69 @@ public class ShooterIdent extends LinearOpMode {
             if (v.isEmpty()) return Double.NaN;
             Double[] a = v.toArray(new Double[0]); Arrays.sort(a);
             return a.length % 2 == 1 ? a[a.length / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2;
+        }
+    }
+
+    // ================================================================ burst math (no SDK, unit-testable)
+    public static class Burst {
+        public static class Result {
+            public boolean ok, usedDefaults; public String message = "";
+            public int balls, dips; public double targetRpm, energyPerBall, loadFactor, avgDropRpm, minRpm, avgGap, recovery, minVolts;
+            public double[] peakAmps = new double[2], share = new double[2];
+        }
+
+        /**
+         * s rows: {t, w1, w2, i1, i2, volts, phase(0 = baseline before the gate opens, 1 = burst)}.
+         * Energy the balls took = motor energy above the steady baseline − rise in wheel kinetic energy.
+         */
+        public static Result analyze(List<double[]> s, double[] ke, double[] J, int balls, double targetW, double tolW,
+                                     double ballMass, double wheelRadius) {
+            Result r = new Result(); r.balls = balls; r.targetRpm = targetW * 30 / Math.PI;
+            int b0 = -1; double[] ib = new double[2], wb = new double[2]; int nb = 0;
+            for (int i = 0; i < s.size(); i++) { double[] p = s.get(i);
+                if (p[6] == 0) { if (p[0] > 0.2) { ib[0] += p[3]; ib[1] += p[4]; wb[0] += p[1]; wb[1] += p[2]; nb++; } }
+                else if (b0 < 0) b0 = i; }
+            if (nb < 5 || b0 < 1 || s.size() - b0 < 20) { r.message = "not enough samples"; return r; }
+            for (int k = 0; k < 2; k++) { ib[k] /= nb; wb[k] /= nb; }
+
+            double[] e = new double[2];
+            for (int i = b0; i < s.size(); i++) { double[] a = s.get(i - 1), p = s.get(i); double dt = p[0] - a[0];
+                for (int k = 0; k < 2; k++) {
+                    double pa = ke[k] * (a[3 + k] - ib[k]) * a[1 + k], pp = ke[k] * (p[3 + k] - ib[k]) * p[1 + k];
+                    e[k] += 0.5 * (pa + pp) * dt;
+                    r.peakAmps[k] = Math.max(r.peakAmps[k], p[3 + k]);
+                } }
+            double[] wEnd = new double[2]; int ne = 0;
+            for (int i = Math.max(b0, s.size() - 8); i < s.size(); i++) { wEnd[0] += s.get(i)[1]; wEnd[1] += s.get(i)[2]; ne++; }
+            double total = 0;
+            for (int k = 0; k < 2; k++) { wEnd[k] /= ne; e[k] -= 0.5 * J[k] * (wEnd[k] * wEnd[k] - wb[k] * wb[k]); total += e[k]; }
+            if (total <= 0) { r.message = "no energy drop seen — did the balls fire?"; return r; }
+            r.share[0] = e[0] / total; r.share[1] = e[1] / total;
+            r.energyPerBall = total / balls;
+            double vs = targetW * wheelRadius;
+            r.loadFactor = r.energyPerBall / (ballMass * vs * vs);
+
+            // dips in the average wheel speed: local minima at least max(tol/2, 1%) below target, ≥ 40 ms apart
+            double thr = Math.max(0.5 * tolW, 0.01 * targetW);
+            List<double[]> dips = new ArrayList<>();
+            r.minRpm = Double.MAX_VALUE; r.minVolts = Double.MAX_VALUE;
+            for (int i = b0; i < s.size(); i++) { double[] p = s.get(i); double w = 0.5 * (p[1] + p[2]);
+                r.minRpm = Math.min(r.minRpm, Math.min(p[1], p[2]) * 30 / Math.PI); r.minVolts = Math.min(r.minVolts, p[5]);
+                if (w > targetW - thr || i == b0 || i == s.size() - 1) continue;
+                boolean isMin = true;
+                for (int j = Math.max(b0, i - 8); j <= Math.min(s.size() - 1, i + 8); j++) {
+                    double[] q = s.get(j); if (Math.abs(q[0] - p[0]) <= 0.04 && 0.5 * (q[1] + q[2]) < w) { isMin = false; break; } }
+                if (isMin && (dips.isEmpty() || p[0] - dips.get(dips.size() - 1)[0] > 0.04)) dips.add(new double[]{p[0], w});
+            }
+            r.dips = dips.size();
+            double drop = 0; for (double[] d : dips) drop += targetW - d[1];
+            r.avgDropRpm = dips.isEmpty() ? 0 : drop / dips.size() * 30 / Math.PI;
+            r.avgGap = dips.size() < 2 ? Double.NaN : (dips.get(dips.size() - 1)[0] - dips.get(0)[0]) / (dips.size() - 1);
+            r.recovery = Double.NaN;
+            if (!dips.isEmpty()) { double tl = dips.get(dips.size() - 1)[0];
+                for (double[] p : s) if (p[0] > tl && Math.abs(p[1] - targetW) < tolW && Math.abs(p[2] - targetW) < tolW) { r.recovery = p[0] - tl; break; } }
+            r.ok = true;
+            return r;
         }
     }
 }
