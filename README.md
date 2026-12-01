@@ -38,7 +38,7 @@ Not modelled: ball-to-ball collisions, and the variation across the cell's width
 
 **Shooter:** read from our shooter STEP (`shooter ramp alt motor alt`).
 - Wheel centres are 141 mm apart, giving a 69 mm gap: about 1 mm of squeeze per side on a 71 mm ball.
-- The deflector is a 104 mm plate hinged 62 mm behind and 67 mm above the exit point, set at 67.5°.
+- The deflector is a 104 mm plate. The robot runs it at 76°, not the CAD's 67.5°. At 76° the CAD hinge position (62 mm behind, 67 mm above the exit) misses the ball, so the sim uses 55 mm behind until the real hinge is measured.
 - The ball rises up the turret axis.
 
 **Still guesses (measure these on the robot):**
