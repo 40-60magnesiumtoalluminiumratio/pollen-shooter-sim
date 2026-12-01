@@ -1,0 +1,131 @@
+// ===== physics core (meters, seconds, kg, rad). World: x toward hive, y up, tiles at y=0.
+// Shooter-local origin = centre of the ball as it leaves the roller nip.
+const G = 9.81, RHO = 1.2;
+const DEFAULTS = {
+  rpm: 5300, eta: 0.45, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72,
+  defAngle: 67.5, defLen: 104, defPx: -62, defPy: 67, eDef: 0.55, muDef: 0.35,
+  ballD: 71, ballM: 25, Cd: 0.47, magnus: 1, eHive: 0.45,
+  dist: 170, exitH: 25, side: 1,
+  J: 1200, kP: 12, tol: 100, gateDelay: 0.3, vT: 1.0, nBalls: 3,
+};
+const MOTOR = { free: 6000, stall: 0.105, fric: 0.004 };
+
+function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
+
+function makeWorld(p) {
+  const r = p.ballD / 2000, m = p.ballM / 1000;
+  const w = { p, r, m, I: (2 / 3) * m * r * r, k: 0.5 * RHO * p.Cd * Math.PI * r * r / m, exitY: p.exitH / 100, segs: [] };
+  const a = p.defAngle * Math.PI / 180, A = [p.defPx / 1000, w.exitY + p.defPy / 1000];
+  const B = [A[0] + Math.cos(a) * p.defLen / 1000, A[1] + Math.sin(a) * p.defLen / 1000];
+  w.def = { A, B };
+  w.segs.push({ a: A, b: B, e: p.eDef, mu: p.muDef, tag: 'def' });
+  // BIOBUZZ hive from the field STEP (am-5853): pivot 1.1165 m up at the hive centre, beam tilted 30 deg.
+  // Cell frame: u along the beam (outward), v across it. Each cell spans u 0.240..0.543, v -0.045..0.330
+  // (centre section of the pentagon profile); closed at u=0.240 (back skin), mouth open at u=0.543.
+  const HX = p.dist / 100, sg = p.side, PZ = 1.1165, th = Math.PI / 6, cu = Math.cos(th), su = Math.sin(th);
+  const toW = (uu, vv) => { const s = uu * cu - vv * su, z = PZ + uu * su + vv * cu; return [HX - sg * s, z]; };
+  w.hx = HX; w.sg = sg; w.toW = toW;
+  w.cell = { U0: 0.240, U1: 0.543, V0: -0.045, V1: 0.330, PZ, cu, su };
+  const cellSegs = sgn => [[[0.24, -0.045], [0.543, -0.045]], [[0.24, 0.33], [0.543, 0.33]], [[0.24, -0.045], [0.24, 0.33]]]
+    .map(([a, b]) => [toW(sgn * a[0], a[1]), toW(sgn * b[0], b[1])]);
+  w.up = cellSegs(1); w.down = cellSegs(-1);
+  const beam = [toW(-0.24, -0.056), toW(0.24, -0.056)];
+  const acm = [[HX - 0.11, 0.865], [HX - 0.11, 1.125], [HX + 0.11, 1.125], [HX + 0.11, 0.865]];
+  w.acm = acm; w.beam = beam;
+  for (const sgm of w.up) w.segs.push({ a: sgm[0], b: sgm[1], e: p.eHive, mu: 0.4, tag: 'cell' });
+  for (const sgm of w.down) w.segs.push({ a: sgm[0], b: sgm[1], e: p.eHive, mu: 0.4, tag: 'hive' });
+  w.segs.push({ a: beam[0], b: beam[1], e: p.eHive, mu: 0.4, tag: 'hive' });
+  for (let i = 0; i < 3; i++) w.segs.push({ a: acm[i], b: acm[i + 1], e: 0.3, mu: 0.4, tag: 'hive' });
+  w.mouth = { c: toW(0.543, 0.1425), lo: toW(0.543, -0.045), hi: toW(0.543, 0.33) };
+  return w;
+}
+
+function surf(rpm, p) { return rpm * 2 * Math.PI / 60 * p.rollerD / 2000; }
+
+// ball state leaving the nip; rpmL/rpmR = roller speeds at that instant
+function launch(w, rpmL, rpmR) {
+  const p = w.p, vL = surf(rpmL, p), vR = surf(rpmR, p);
+  const v0 = p.eta * (vL + vR) / 2, tl = p.exitTilt * Math.PI / 180;
+  return { x: 0, y: w.exitY, vx: -v0 * Math.sin(tl), vy: v0 * Math.cos(tl), om: p.eta * (vR - vL) / (p.ballD / 1000),
+    t: 0, v0, apex: w.exitY, hits: {}, inT: 0, entered: false, out: false, done: false, cross: null, entryAng: null, after: null };
+}
+
+function collide(w, b, s) {
+  const r = w.r, ax = s.a[0], ay = s.a[1], dx = s.b[0] - ax, dy = s.b[1] - ay;
+  let q = ((b.x - ax) * dx + (b.y - ay) * dy) / (dx * dx + dy * dy); q = Math.max(0, Math.min(1, q));
+  const qx = ax + q * dx, qy = ay + q * dy; let nx = b.x - qx, ny = b.y - qy; const d = Math.hypot(nx, ny);
+  if (d >= r || d < 1e-9) return false;
+  nx /= d; ny /= d; b.x += nx * (r - d); b.y += ny * (r - d);
+  const vn = b.vx * nx + b.vy * ny; if (vn >= 0) return true;
+  const rcx = -nx * r, rcy = -ny * r, tx = -ny, ty = nx;
+  const vt = (b.vx - b.om * rcy) * tx + (b.vy + b.om * rcx) * ty;
+  const Jn = -(1 + s.e) * w.m * vn, meff = 1 / (1 / w.m + r * r / w.I);
+  let Jt = -vt * meff; const lim = s.mu * Jn; Jt = Math.max(-lim, Math.min(lim, Jt));
+  b.vx += (Jn * nx + Jt * tx) / w.m; b.vy += (Jn * ny + Jt * ty) / w.m;
+  b.om += (rcx * Jt * ty - rcy * Jt * tx) / w.I;
+  b.hits[s.tag] = (b.hits[s.tag] || 0) + 1;
+  if (s.tag === 'def') b.after = { v: Math.hypot(b.vx, b.vy), ang: Math.atan2(b.vy, b.vx) * 180 / Math.PI, om: b.om };
+  return true;
+}
+
+function step(w, b, dt) {
+  if (b.done) return;
+  const sp = Math.hypot(b.vx, b.vy); let ax = -w.k * sp * b.vx, ay = -G - w.k * sp * b.vy;
+  if (w.p.magnus && sp > 0.1 && Math.abs(b.om) > 1) {
+    const S = w.r * Math.abs(b.om) / sp, CL = S / (0.5 + 2 * S), f = 0.5 * RHO * CL * Math.PI * w.r * w.r * sp * sp / w.m;
+    const sg = Math.sign(b.om); ax += f * sg * -b.vy / sp; ay += f * sg * b.vx / sp;
+  }
+  const py = b.y;
+  b.vx += ax * dt; b.vy += ay * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.om *= 1 - 0.3 * dt; b.t += dt;
+  for (const s of w.segs) collide(w, b, s);
+  if (b.y > b.apex) b.apex = b.y;
+  const c = w.cell, ss = w.sg * (w.hx - b.x), zz = b.y - c.PZ, lu = ss * c.cu + zz * c.su, lv = -ss * c.su + zz * c.cu;
+  if (b.pu !== undefined && b.cross === null && b.pu >= c.U1 && lu < c.U1) {
+    b.cross = lv - 0.1425; const vu = -w.sg * b.vx * c.cu + b.vy * c.su, vv = w.sg * b.vx * c.su + b.vy * c.cu;
+    b.entryAng = Math.atan2(Math.abs(vv), -vu) * 180 / Math.PI;
+  }
+  b.pu = lu;
+  const inside = lu > c.U0 && lu < c.U1 - w.r * 0.5 && lv > c.V0 && lv < c.V1;
+  if (inside) { b.entered = true; b.inT += dt; if (b.inT > 0.35) return finish(b, 'Scored'); }
+  else if (b.entered && lu > c.U1 + w.r) { b.out = true; b.entered = false; b.inT = 0; }
+  if (b.y < w.r) { b.y = w.r; return finish(b, classify(w, b)); }
+  if (b.t > 3.5) finish(b, classify(w, b));
+}
+
+function classify(w, b) {
+  if (b.out) return 'Bounced out';
+  if (b.hits.cell) return 'Hit rim / wall';
+  if (b.hits.hive) return 'Hit hive frame';
+  if (b.apex < w.mouth.lo[1] - w.r) return 'Too low';
+  return (b.x - w.hx) * w.sg < 0 ? 'Short' : 'Long';
+}
+function finish(b, res) { b.done = true; b.result = res; }
+
+// full headless shot; returns ball with optional trajectory
+function simulate(p, rpmL, rpmR, keepPath) {
+  const w = makeWorld(p), b = launch(w, rpmL, rpmR ?? rpmL), dt = 0.0005, path = keepPath ? [] : null; let i = 0;
+  while (!b.done) { step(w, b, dt); if (path && (i++ % 6 === 0)) path.push(b.x, b.y); }
+  if (path) { path.push(b.x, b.y); b.path = path; }
+  return b;
+}
+
+// ----- roller + motor dynamics (one REV HD Hex per roller, velocity PIDF approximated by F + P)
+function rollerStep(rl, p, dt, on) {
+  const J = p.J * 1e-7, wf = MOTOR.free * Math.PI / 30, tgt = p.rpm * Math.PI / 30;
+  for (const k of ['L', 'R']) {
+    const tg = (k === 'R' ? p.rightPct / 100 : 1) * tgt / p.gear;  // motor-side target
+    const wm = rl[k] / p.gear;
+    let tau = 0;
+    if (on) { const u = Math.max(-1, Math.min(1, tg / wf + p.kP * (tg - wm) / wf)); tau = MOTOR.stall * (u - wm / wf); }
+    const tr = tau / p.gear - MOTOR.fric * Math.sign(rl[k]);
+    rl[k] = Math.max(0, rl[k] + tr / J * dt);
+  }
+}
+// energy pulled out of the rollers by one ball (slip losses scale with 1/eta)
+function rollerDrain(rl, p, v0, om) {
+  const m = p.ballM / 1000, r = p.ballD / 2000, E = (0.5 * m * v0 * v0 + 0.5 * (2 / 3) * m * r * r * om * om) / p.eta, J = p.J * 1e-7;
+  for (const k of ['L', 'R']) rl[k] = Math.sqrt(Math.max(0, rl[k] * rl[k] - E / J));
+}
+const rpmOf = w => w * 30 / Math.PI;
+
+if (typeof module !== 'undefined') module.exports = { DEFAULTS, makeWorld, launch, step, simulate, rollerStep, rollerDrain, rpmOf, surf };

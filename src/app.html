@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pollen shooter sim</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: engineering bench tool — exact, quiet, nothing decorative.
+   IDEA: a CAD section sheet that moves: your shooter cross-section beside a field elevation.
+   PICTURE: the two live drawings themselves, pollen in safety yellow flying through them.
+   COLOUR and TYPE: white / black / concrete planes, safety yellow only for pollen + scoring; Hanken Grotesk.
+   LAYOUT: drawings first, controls beside the action, tuning map and notes below. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ececea);--mute:light-dark(#5d5d5a,#a3a39f);
+--plane:light-dark(#ececea,#252524);--conc:light-dark(#d8d8d4,#3a3a38);--line:light-dark(#c4c4bf,#454543);--yel:#ffe600;--yelink:#111}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1400px;margin:0 auto}
+h1{font-size:clamp(28px,3.4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:600;text-wrap:balance}
+h2{font-size:22px;line-height:1.2;margin:0 0 10px;font-weight:600}
+p{margin:0 0 10px;max-width:72ch}.sub{color:var(--mute)}
+.top{padding-bottom:12px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);gap:14px}
+.fig{position:relative;min-height:340px;background:var(--plane);border-radius:4px}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#f1{aspect-ratio:1/1}#f2{min-height:420px}
+.cap{position:absolute;left:12px;top:8px;font-size:13px;color:var(--mute);pointer-events:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+button,.seg label{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:4px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+button.pri{background:var(--yel);color:var(--yelink);border-color:#c9b500;font-weight:600}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg{display:inline-flex}.seg input{position:absolute;opacity:0}.seg label{display:inline-flex;align-items:center;border-radius:0;margin-left:-1px}
+.seg label:first-of-type{border-radius:4px 0 0 4px}.seg label:last-of-type{border-radius:0 4px 4px 0}
+.seg input:checked+label{background:var(--ink);color:var(--bg)}.seg input:focus-visible+label{outline:3px solid var(--yel)}
+.chk{display:inline-flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:#111}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.stats div{background:var(--bg);padding:10px 14px}.stats b{display:block;font-size:22px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stats span{font-size:13px;color:var(--mute)}
+.res-Scored{background:var(--yel)!important;color:var(--yelink)}.res-Scored span{color:#444!important}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px 24px}
+fieldset{border:0;border-top:2px solid var(--ink);margin:0;padding:8px 0 0}
+legend{font-weight:600;font-size:17px;padding:0 8px 0 0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:2px 10px;align-items:center;margin:6px 0}
+.row label{font-size:14px;grid-column:1/3;color:var(--mute)}
+.row input[type=range]{width:100%;accent-color:#111;height:28px}
+:root[data-theme=dark] .row input[type=range],:root[data-theme=dark] .chk input{accent-color:var(--yel)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .row input[type=range],:root:not([data-theme=light]) .chk input{accent-color:var(--yel)}}
+.row input[type=number],select,.cal input{font:inherit;font-size:16px;width:100%;min-height:36px;padding:2px 6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
+.unit{font-size:12px;color:var(--mute)}
+.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+#f3{min-height:220px}#f4{min-height:330px;cursor:crosshair}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin:8px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px;border:1px solid var(--line)}
+pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-size:13px;margin:8px 0}
+.cal{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.cal label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+.notes{font-size:15px;color:var(--mute)}.notes li{margin:4px 0;max-width:80ch}
+#tip{font-size:14px;min-height:22px;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats b{font-size:18px}}
+@media(max-width:900px){.stage,.lower{grid-template-columns:minmax(0,1fr)}#f1{aspect-ratio:auto;min-height:380px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Pollen shooter simulator</h1>
+<p class="sub">Two opposing 72 mm 30A wheels fire 71 mm, 25 g pollen straight up into the deflector, which turns it toward the upward hive cell. Drag the purple deflector on the cross-section to move or re-angle it.</p>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap">
+<section class="stage">
+  <div class="fig" id="f1"><canvas id="c1" aria-label="Shooter cross-section"></canvas><span class="cap">Shooter cross-section from your CAD · your sketch behind</span></div>
+  <div class="fig" id="f2"><canvas id="c2" aria-label="Field side view"></canvas><span class="cap">Field side view (hive from the official CAD) · dashed = predicted path at target rpm</span></div>
+</section>
+<div class="bar">
+  <button class="pri" id="bAll">Shoot all <span class="unit" style="color:#444">(Space)</span></button>
+  <button id="bOne">Shoot one</button>
+  <button id="bRel">Reload <span class="unit">(R)</span></button>
+  <button id="bIdle" aria-pressed="true">Rollers idling</button>
+  <span class="seg" role="radiogroup" aria-label="Speed">
+    <input type="radio" name="spd" id="s1" value="1" checked><label for="s1">1×</label>
+    <input type="radio" name="spd" id="s2" value="0.25"><label for="s2">¼×</label>
+    <input type="radio" name="spd" id="s3" value="0.05"><label for="s3">slow-mo</label>
+  </span>
+  <button id="bClr">Clear traces</button>
+  <label class="chk"><input type="checkbox" id="ov" checked>CAD overlay</label>
+</div>
+<div class="stats" id="stats"></div>
+</div></main>
+
+<section class="band" style="background:var(--plane)"><div class="wrap">
+<h2>Parameters</h2>
+<div class="ctl" id="ctl"></div>
+<div class="bar"><button id="bReset">Reset to defaults</button><span class="unit">Settings are remembered in this browser.</span></div>
+</div></section>
+
+<section class="band"><div class="wrap lower">
+<div>
+  <h2>Roller speed during a volley</h2>
+  <p class="sub">Each ball pulls energy out of the rollers. Watch how far the rpm sags between back-to-back shots and how long the motors take to recover.</p>
+  <div class="fig" id="f3"><canvas id="c3"></canvas></div>
+  <div class="legend"><span><i style="background:var(--ink)"></i>roller 1</span><span><i style="background:#9a9a95"></i>roller 2</span><span><i style="background:rgba(255,230,0,.45)"></i>ready band (± tolerance)</span><span><i style="background:#d62828"></i>ball leaves rollers</span></div>
+  <h2 style="margin-top:28px">Calibrate grip efficiency</h2>
+  <p class="sub">Swing the deflector out of the way, shoot straight up at a known rpm and film the ball against a tape measure. Enter how high the ball's centre rises above the roller exit.</p>
+  <div class="cal">
+    <label>Roller rpm<input type="number" id="calR" value="2000"></label>
+    <label>Measured rise (cm)<input type="number" id="calH" value="90"></label>
+    <button id="calGo">Use this</button>
+  </div>
+  <p id="calOut" style="margin-top:10px"></p>
+</div>
+<div>
+  <h2>Tuning map</h2>
+  <p class="sub">Every cell is a full simulated shot with fresh rollers. Click a cell to load those settings.</p>
+  <div class="bar" style="margin:6px 0">
+    <label class="chk">Across
+      <select id="mx" style="width:auto;text-align:left">
+        <option value="dist">Distance to hive centre</option><option value="defAngle">Deflector angle</option>
+        <option value="exitH">Exit height</option>
+      </select></label>
+    <button class="pri" id="bMap">Run map</button>
+  </div>
+  <div class="fig" id="f4"><canvas id="c4"></canvas></div>
+  <div id="tip"></div>
+  <div class="legend" id="lg"></div>
+  <div id="tbl"></div>
+</div>
+</div></section>
+
+<section class="band" style="background:var(--plane)"><div class="wrap">
+<h2>How the model works, and what's a guess</h2>
+<ul class="notes">
+<li>Exit speed = grip efficiency × average wheel surface speed (72 mm wheel: 3770 mm/s per 1000 rpm). A speed difference between the rollers adds spin; equal speeds give none.</li>
+<li>The ball is treated as a hollow 25 g shell (a solid polyethylene ball this size would weigh about 180 g). Quadratic air drag and Magnus lift act in flight; light balls slow down a lot.</li>
+<li>Deflector and hive contacts use restitution plus Coulomb friction, so a glancing hit spins the ball up.</li>
+<li>Each roller has its own REV HD Hex motor model (6000 rpm free, 0.105 N·m stall) under a feedforward + P velocity loop, like your RUN_USING_ENCODER setup. Energy removed per ball = ball kinetic energy ÷ grip efficiency.</li>
+<li>Feed follows your TeleOp: wait for both rollers inside tolerance, open the gate, start the intake after the gate delay, and keep pushing balls through.</li>
+<li>The hive comes from the official field STEP: pivot 111.65 cm above the tiles at the hive centre, beam tilted 30°, each cell a pentagon-section tube 52 cm wide and 37.5 cm tall running 0.24–0.54 m out along the beam, closed at the inner end and open at the outer end. The raised cell's mouth faces outward and 30° up, centred 151 cm high and 40 cm from the hive centre.</li>
+<li>The side view is a slice through the middle of the cell. Near the cell's sides the roof is lower (about 20 cm above the floor instead of 37.5 cm), so a shot that only just clears the roof here would hit it off-centre. The A-frame legs, at the ends of the cell, are drawn but don't collide. The hive base keeps robots at least 49.5 cm from the hive centre.</li>
+<li>The shooter comes from your shooter STEP. The wheel centres are 141 mm apart, which leaves a 69 mm gap for a 71 mm ball: about 1 mm of squeeze per side, and only about 24 mm of travel in contact. That's why grip efficiency defaults to 0.45. Measure it to be sure.</li>
+<li>The deflector is a 104 mm plate hinged 62 mm behind and 67 mm above the exit point, set at 67.5°. The exit point is where the ball leaves the wheels, 12 mm above the wheel axles, on the turret's axis. Exit height above the tiles (25 cm) is a guess: measure it on the robot.</li>
+<li>The transfer path is drawn from your cross-section at 0.351 mm per pixel and is only for the animation. Ball-to-ball collisions are ignored.</li>
+</ul>
+</div></section>
+
+<script>
+/*SIM*/
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const CAD = new Image(); CAD.src = "CADURI";
+const SL = [
+ ['Shooter', [
+  ['rpm','Roller target speed',500,6000,50,'rpm'],['eta','Grip efficiency (exit ÷ roller surface speed)',0.2,1,0.01,''],
+  ['rightPct','Second roller speed',80,120,1,'%'],['gear','Roller ÷ motor speed ratio',0.5,3,0.05,'×'],
+  ['exitTilt','Exit tilt toward deflector',-10,10,0.5,'°'],['rollerD','Roller diameter',50,100,1,'mm']]],
+ ['Deflector', [
+  ['defAngle','Angle from horizontal',20,160,0.5,'°'],['defLen','Length',50,300,1,'mm'],
+  ['defPx','Pivot x from exit point',-200,100,1,'mm'],['defPy','Pivot height above exit point',-50,250,1,'mm'],
+  ['eDef','Bounciness (restitution)',0.1,0.95,0.01,''],['muDef','Friction',0,1,0.01,'']]],
+ ['Pollen', [
+  ['ballD','Diameter',60,80,0.5,'mm'],['ballM','Mass',10,60,0.5,'g'],['Cd','Drag coefficient',0.2,0.8,0.01,''],
+  ['eHive','Bounciness off the hive',0.1,0.9,0.01,''],['magnus','Magnus lift from spin','chk']]],
+ ['Robot position', [
+  ['dist','Horizontal distance, exit → hive centre',60,300,1,'cm'],['exitH','Exit height above tiles',10,60,0.5,'cm'],
+  ['side','Raised cell faces the robot (untick = hive tipped away)','chk']]],
+ ['Motors and feed', [
+  ['J','Inertia per roller side',100,10000,50,'g·cm²'],['kP','Velocity loop P gain',0,60,1,''],
+  ['tol','Ready tolerance',20,500,10,'rpm'],['gateDelay','Gate → intake delay',0,1,0.05,'s'],
+  ['vT','Transfer speed',0.2,3,0.05,'m/s'],['nBalls','Balls loaded',1,4,1,'']]],
+];
+const STEP = {}; SL.forEach(g => g[1].forEach(d => STEP[d[0]] = d[4]));
+const fmt = (k, v) => { const s = STEP[k]; const dec = s >= 1 ? 0 : s >= 0.1 ? 1 : 2; return (+v).toFixed(dec); };
+let P; try { P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('pollenSim3') || '{}') }; } catch (e) { P = { ...DEFAULTS }; }
+
+// ---------- controls
+$('ctl').innerHTML = SL.map(([g, rows]) => `<fieldset><legend>${g}</legend>` + rows.map(d => d[2] === 'chk'
+  ? `<label class="chk"><input type="checkbox" id="k_${d[0]}">${d[1]}</label>`
+  : `<div class="row"><label for="r_${d[0]}">${d[1]}${d[5] ? ` <span class="unit">(${d[5]})</span>` : ''}</label>
+     <input type="range" id="r_${d[0]}" min="${d[2]}" max="${d[3]}" step="${d[4]}" aria-label="${d[1]}">
+     <input type="number" id="n_${d[0]}" min="${d[2]}" max="${d[3]}" step="${d[4]}" aria-label="${d[1]} value"></div>`).join('') + '</fieldset>').join('');
+function syncUI() {
+  SL.forEach(g => g[1].forEach(d => { const k = d[0];
+    if (d[2] === 'chk') $('k_' + k).checked = k === 'side' ? P[k] === 1 : !!P[k]; else { $('r_' + k).value = P[k]; $('n_' + k).value = fmt(k, P[k]); } }));
+}
+SL.forEach(g => g[1].forEach(d => { const k = d[0];
+  if (d[2] === 'chk') { $('k_' + k).addEventListener('change', e => { P[k] = e.target.checked ? 1 : (k === 'side' ? -1 : 0); rebuild(k); }); return; }
+  $('r_' + k).addEventListener('input', e => { P[k] = +e.target.value; $('n_' + k).value = fmt(k, P[k]); rebuild(k); });
+  $('n_' + k).addEventListener('change', e => { let v = +e.target.value; if (!isFinite(v)) v = P[k]; v = Math.max(d[2], Math.min(d[3], v));
+    P[k] = v; $('r_' + k).value = v; e.target.value = fmt(k, v); rebuild(k); });
+}));
+
+let Wd, preview;
+function rebuild(k) {
+  Wd = makeWorld(P); preview = simulate(P, P.rpm, P.rpm * P.rightPct / 100, true);
+  try { localStorage.setItem('pollenSim3', JSON.stringify(P)); } catch (e) {}
+  if (k && map.done && k !== map.key && k !== 'rpm' && !['J','kP','tol','gateDelay','vT','nBalls'].includes(k)) { map.stale = true; drawMap(); }
+  if (k === 'nBalls' || k === 'ballD') reload();
+  if (!flying.length && !inRoll.length) showStats(preview, null, true);
+}
+
+// ---------- transfer path (shooter-local metres: origin = ball centre leaving the roller nip)
+const path = (() => { const pts = [];   // from your shooter CAD (mm → m), origin = ball centre leaving the wheels
+  for (let i = 0; i <= 20; i++) pts.push([0.25 - 0.165 * i / 20, -0.1145]);
+  for (let i = 1; i <= 30; i++) { const t = i / 30, a = (1 - t) ** 2, b = 2 * t * (1 - t), c = t * t;
+    pts.push([a * 0.085 + b * 0.0 + c * 0, a * -0.1145 + b * -0.125 + c * -0.05]); }
+  for (let i = 1; i <= 5; i++) pts.push([0, -0.05 + 0.026 * i / 5]);
+  for (let i = 1; i <= 6; i++) pts.push([0, -0.024 + 0.024 * i / 6]);
+  const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, s, gate: s[20], grab: s[55], end: s[s.length - 1] }; })();
+function posAt(s) { const S = path.s; let i = 1; while (i < S.length - 1 && S[i] < s) i++;
+  const t = Math.max(0, Math.min(1, (s - S[i - 1]) / (S[i] - S[i - 1] || 1))), a = path.pts[i - 1], b = path.pts[i];
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+
+// ---------- runtime state
+const rl = { L: 0, R: 0 };
+let idleOn = true, intake = false, gate = 0, gateTgt = 0, speed = 1, simT = 0, histT = 0;
+let queue = [], inRoll = [], flying = [], traces = [], hist = [], shotMarks = [], landed = [];
+const seq = { mode: 'none', t: 0, one: false, startedIdle: false, fired: 0 };
+let rec = null, lastStats = null, shotN = 0;
+function reload() { const D = P.ballD / 1000 + 0.002; queue = []; for (let i = 0; i < P.nBalls; i++) queue.push({ s: path.gate - i * D }); inRoll = []; }
+function startSeq(one) {
+  if (seq.mode !== 'none') return; if (!queue.length && !inRoll.length) reload();
+  seq.mode = 'wait'; seq.one = one; seq.fired = 0; seq.t = 0; seq.startedIdle = !idleOn;
+}
+function endSeq() { intake = false; gateTgt = 0; seq.mode = 'none'; if (seq.startedIdle) { seq.startedIdle = false; } }
+const rollersOn = () => idleOn || seq.mode !== 'none';
+const ready = () => { const t = P.rpm, tol = P.tol; return Math.abs(rpmOf(rl.L) - t) < tol && Math.abs(rpmOf(rl.R) - t * P.rightPct / 100) < tol; };
+
+function tick(dt) {
+  rollerStep(rl, P, dt, rollersOn()); simT += dt;
+  if (rec && ready()) { rec.out.rec = simT - rec.t0; rec = null; renderStats(); }
+  if (seq.mode === 'wait' && ready()) { seq.mode = 'gate'; seq.t = 0; gateTgt = 1; }
+  else if (seq.mode === 'gate') { seq.t += dt; if (seq.t >= P.gateDelay) { seq.mode = 'feed'; intake = true; seq.t = 0; } }
+  else if (seq.mode === 'feed') {
+    if (seq.one && seq.fired >= 1) endSeq();
+    else if (!queue.length && !inRoll.length) { seq.t += dt; if (seq.t > 0.25) endSeq(); }
+  }
+  gate += Math.sign(gateTgt - gate) * Math.min(Math.abs(gateTgt - gate), dt / 0.15);
+  if (intake) {
+    const D = P.ballD / 1000 + 0.002; queue.sort((a, b) => b.s - a.s);
+    for (let i = 0; i < queue.length; i++) { const q = queue[i]; let ns = q.s + P.vT * dt;
+      if (gate < 0.9) ns = Math.min(ns, path.gate); if (i > 0) ns = Math.min(ns, queue[i - 1].s - D); q.s = Math.max(q.s, ns); }
+    for (let i = queue.length - 1; i >= 0; i--) if (queue[i].s >= path.grab) {
+      if (seq.one && seq.fired + inRoll.length >= 1) { queue[i].s = path.grab - 1e-4; continue; }
+      const v0 = P.eta * surf((rpmOf(rl.L) + rpmOf(rl.R)) / 2, P);
+      inRoll.push({ t: 0, v0, dur: 2 * (path.end - path.grab) / (P.vT + v0), s: path.grab }); queue.splice(i, 1); }
+  }
+  for (let i = inRoll.length - 1; i >= 0; i--) { const r = inRoll[i]; r.t += dt;
+    const a = (r.v0 - P.vT) / r.dur; r.s = path.grab + P.vT * r.t + 0.5 * a * r.t * r.t;
+    if (r.t >= r.dur) { inRoll.splice(i, 1); fire(); } }
+  for (const b of flying) { if (b.done) continue; step(Wd, b, dt); if ((b.k = (b.k || 0) + 1) % 6 === 0) b.path.push(b.x, b.y);
+    if (b.done) { b.path.push(b.x, b.y); traces.push({ path: b.path, res: b.result }); if (traces.length > 10) traces.shift();
+      landed.push({ x: b.x, y: b.y, t: simT, res: b.result }); b.out.result = b.result; b.out.apex = b.apex; b.out.entry = b.entryAng; renderStats(); } }
+  flying = flying.filter(b => !b.done);
+  landed = landed.filter(l => simT - l.t < 2.5);
+  histT += dt; if (histT >= 0.004) { histT = 0; hist.push([simT, rpmOf(rl.L), rpmOf(rl.R)]); while (hist.length && simT - hist[0][0] > 3) hist.shift(); }
+  shotMarks = shotMarks.filter(t => simT - t < 3);
+}
+function fire() {
+  const rL = rpmOf(rl.L), rR = rpmOf(rl.R), b = launch(Wd, rL, rR);
+  rollerDrain(rl, P, b.v0, b.om); b.path = [b.x, b.y]; seq.fired++; shotN++; shotMarks.push(simT);
+  b.out = { n: shotN, rpm: (rL + rR) / 2, v0: b.v0, om: b.om, result: 'In flight', rec: null };
+  // peek ahead with a clone to know deflector exit without waiting
+  const c = simulate({ ...P }, rL, rR); b.out.after = c.after; flying.push(b); rec = { t0: simT, out: b.out }; lastStats = b.out; renderStats();
+}
+
+// ---------- stats
+function card(label, val, cls) { return `<div class="${cls || ''}"><span>${label}</span><b>${val}</b></div>`; }
+function showStats(b, extra, pred) {
+  const a = b.after;
+  $('stats').innerHTML = card(pred ? 'Predicted at target rpm' : `Shot ${extra.n}`, b.result || extra.result, 'res-' + (b.result || extra.result)) +
+    card('Rollers at launch', `${Math.round(pred ? P.rpm : extra.rpm)} rpm`) +
+    card('Exit speed', `${b.v0.toFixed(2)} m/s`) +
+    card('Off deflector', a ? `${a.v.toFixed(2)} m/s @ ${a.ang.toFixed(0)}°` : 'missed it') +
+    card('Ball spin', a ? `${Math.round(Math.abs(a.om) * 30 / Math.PI)} rpm ${a.om > 0 ? 'back' : 'top'}` : `${Math.round(Math.abs(b.om) * 30 / Math.PI)} rpm`) +
+    card('Peak height', b.apex ? `${(b.apex * 100).toFixed(0)} cm` : '—') +
+    card('Angle into mouth', b.entryAng != null ? `${b.entryAng.toFixed(0)}° off axis` : '—') +
+    card('Roller recovery', pred ? `${(surf(P.rpm, P)).toFixed(1)} m/s surface` : extra.rec != null ? `${(extra.rec * 1000).toFixed(0)} ms` : 'recovering…');
+}
+function renderStats() { const o = lastStats; if (!o) return;
+  showStats({ result: o.result, v0: o.v0, om: o.om, after: o.after, apex: o.apex ?? null, entryAng: o.entry ?? null }, o, false); }
+
+// ---------- drawing helpers
+function fitCanvas(c) { const r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+  const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); return [g, w, h]; }
+function cam(w, h, x0, x1, y0, y1, pad) { const s = Math.min((w - 2 * pad) / (x1 - x0), (h - 2 * pad) / (y1 - y0));
+  const ox = (w - s * (x1 - x0)) / 2 - s * x0, oy = (h + s * (y1 - y0)) / 2 + s * y0;
+  return { s, X: x => ox + x * s, Y: y => oy - y * s, ix: px => (px - ox) / s, iy: py => (oy - py) / s }; }
+let C = {};
+function readColors() { const pr = document.createElement('i'); pr.style.display = 'none'; document.body.appendChild(pr);
+  const get = v => { pr.style.color = `var(${v})`; return getComputedStyle(pr).color; };
+  C = { ink: get('--ink'), mute: get('--mute'), line: get('--line'), conc: get('--conc'), plane: get('--plane'), bg: get('--bg') }; pr.remove(); }
+const RC = { 'Scored': '#ffe600', 'Bounced out': '#e08a00', 'Hit rim / wall': '#8a8a85', 'Hit hive frame': '#3d3d3a', 'Short': '#4f7cac', 'Long': '#d62828', 'Too low': '#a7c4e0' };
+function ball(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#ffe600'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = '#7a6d00'; g.stroke(); }
+function label(g, t, x, y, al) { g.font = '12px "Hanken Grotesk",sans-serif'; g.textAlign = al || 'left'; g.fillStyle = C.mute; g.fillText(t, x, y); }
+function polyline(g, pts, K, X, Y) { g.beginPath(); for (let i = 0; i < pts.length; i += 2) { const px = X(pts[i]), py = Y(pts[i + 1] - K); i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); }
+
+// ---------- shooter cross-section
+let k1;
+function drawShooter() {
+  const [g, w, h] = fitCanvas($('c1')); g.clearRect(0, 0, w, h);
+  const top = Math.max(0.19, (Wd.def.B[1] - Wd.exitY) + 0.03, (Wd.def.A[1] - Wd.exitY) + 0.03);
+  const k = k1 = cam(w, h, -0.125, 0.235, -0.165, top, 14), X = k.X, Y = k.Y, s = k.s, ey = Wd.exitY;
+  if ($('ov').checked && CAD.complete && CAD.naturalWidth) { const mpp = 0.000351;
+    g.globalAlpha = 0.32; g.drawImage(CAD, X(-295 * mpp), Y(462.8 * mpp), 1001 * mpp * s, 945 * mpp * s); g.globalAlpha = 1; }
+  g.lineWidth = 1; g.strokeStyle = C.line; g.strokeRect(X(-0.097), Y(0.048), 0.308 * s, 0.195 * s);
+  // turret ring + gear (the ball rises up its centre)
+  g.fillStyle = C.conc; g.fillRect(X(-0.0725), Y(0.0568), 0.145 * s, 0.0253 * s); g.clearRect(X(-0.04), Y(0.0568), 0.08 * s, 0.0253 * s);
+  label(g, 'turret ring', X(0.078), Y(0.045));
+  // storage (green), gate, transfer (orange), star wheel
+  g.strokeStyle = '#2bb84a'; g.lineWidth = 2; g.strokeRect(X(0.065), Y(-0.055), 0.146 * s, 0.095 * s); label(g, 'storage', X(0.205), Y(-0.065), 'right');
+  g.setLineDash([6, 5]); g.strokeStyle = '#f59e0b'; g.lineWidth = 2.5; g.beginPath(); path.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.stroke(); g.setLineDash([]);
+  label(g, 'transfer', X(-0.02), Y(-0.15), 'right');
+  const gx = 0.047, ga = -Math.PI / 2 + gate * 1.2; g.strokeStyle = C.ink; g.lineWidth = 3; g.beginPath();
+  g.moveTo(X(gx), Y(-0.072)); g.lineTo(X(gx + Math.cos(ga) * 0.06), Y(-0.072 + Math.sin(ga) * 0.06)); g.stroke(); label(g, gate > 0.5 ? 'gate open' : 'gate', X(gx), Y(-0.062), 'center');
+  { const cx = 0.060, cy = -0.037, rr = 0.0175, th = intake ? simT * 25 : 0; g.strokeStyle = '#4f7cac'; g.lineWidth = 2; g.beginPath(); g.arc(X(cx), Y(cy), rr * s, 0, 7); g.stroke();
+    for (let q = 0; q < 6; q++) { const a = th + q * Math.PI / 3; g.beginPath(); g.moveTo(X(cx), Y(cy)); g.lineTo(X(cx + Math.cos(a) * rr), Y(cy + Math.sin(a) * rr)); g.stroke(); } }
+  // wheels (red): two 72 mm wheels either side of the ball, seen edge-on; stripes move at surface speed
+  g.fillStyle = 'rgba(214,40,40,.15)'; g.fillRect(X(-0.014), Y(0.024), 0.028 * s, 0.072 * s); g.strokeStyle = '#d62828'; g.lineWidth = 2; g.strokeRect(X(-0.014), Y(0.024), 0.028 * s, 0.072 * s);
+  { const v = surf(rpmOf(rl.L), P), off = (simT * v) % 0.012; g.lineWidth = 1; g.beginPath();
+    for (let yy = -0.048 + off; yy < 0.024; yy += 0.012) { g.moveTo(X(-0.014), Y(yy)); g.lineTo(X(0.014), Y(yy)); } g.stroke(); }
+  label(g, `2 × 72 mm wheels · ${Math.round(rpmOf(rl.L))} rpm`, X(0.02), Y(-0.012));
+  // trace and balls near the shooter
+  g.lineWidth = 2; for (const t of traces.slice(-3)) { g.strokeStyle = RC[t.res]; g.globalAlpha = 0.6; polyline(g, t.path, ey, X, Y); } g.globalAlpha = 1;
+  for (const b of flying) { g.strokeStyle = C.ink; g.globalAlpha = 0.5; polyline(g, b.path, ey, X, Y); g.globalAlpha = 1; }
+  // deflector (purple)
+  const A = Wd.def.A, B = Wd.def.B; g.lineCap = 'round'; g.strokeStyle = '#5b2bd6'; g.lineWidth = Math.max(6, 0.008 * s);
+  g.beginPath(); g.moveTo(X(A[0]), Y(A[1] - ey)); g.lineTo(X(B[0]), Y(B[1] - ey)); g.stroke(); g.lineCap = 'butt';
+  g.fillStyle = C.bg; g.strokeStyle = '#5b2bd6'; g.lineWidth = 2; g.beginPath(); g.arc(X(A[0]), Y(A[1] - ey), 6, 0, 7); g.fill(); g.stroke();
+  g.beginPath(); g.arc(X(B[0]), Y(B[1] - ey), 7, 0, 7); g.fillStyle = '#5b2bd6'; g.fill();
+  label(g, `deflector ${P.defAngle.toFixed(1)}° — drag`, X(B[0]) + 12, Y(B[1] - ey) + 4);
+  const r = P.ballD / 2000 * s;
+  for (const q of queue) { const p = posAt(q.s); ball(g, X(p[0]), Y(p[1]), r); }
+  for (const q of inRoll) { const p = posAt(q.s); ball(g, X(p[0]), Y(p[1]), r); }
+  for (const b of flying) ball(g, X(b.x), Y(b.y - ey), r);
+}
+// drag the deflector
+let drag = null;
+function lp(e) { const rc = $('c1').getBoundingClientRect(); return [e.clientX - rc.left, e.clientY - rc.top]; }
+function hitDef(px, py) { const ey = Wd.exitY, A = Wd.def.A, B = Wd.def.B, ax = k1.X(A[0]), ay = k1.Y(A[1] - ey), bx = k1.X(B[0]), by = k1.Y(B[1] - ey);
+  if (Math.hypot(px - ax, py - ay) < 14) return 'pivot';
+  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy) < 14 ? 'angle' : null; }
+$('c1').addEventListener('pointerdown', e => { const [x, y] = lp(e); drag = hitDef(x, y); if (drag) { $('c1').setPointerCapture(e.pointerId); e.preventDefault(); } });
+$('c1').addEventListener('pointermove', e => { const [x, y] = lp(e);
+  if (!drag) { $('c1').style.cursor = hitDef(x, y) ? 'grab' : 'default'; return; }
+  const lx = k1.ix(x), ly = k1.iy(y);
+  if (drag === 'pivot') { P.defPx = Math.round(Math.max(-200, Math.min(100, lx * 1000))); P.defPy = Math.round(Math.max(-50, Math.min(250, ly * 1000))); }
+  else { const a = Math.atan2(ly - P.defPy / 1000, lx - P.defPx / 1000) * 180 / Math.PI; P.defAngle = Math.round(Math.max(20, Math.min(160, a)) * 2) / 2; }
+  syncUI(); rebuild(drag === 'pivot' ? 'defPx' : 'defAngle'); });
+$('c1').addEventListener('pointerup', () => drag = null);
+
+// ---------- field view
+function drawField() {
+  const [g, w, h] = fitCanvas($('c2')); g.clearRect(0, 0, w, h);
+  let xm = 0; for (let i = 0; i < preview.path.length; i += 2) xm = Math.max(xm, preview.path[i]);
+  const x1 = Math.min(4.5, Math.max(P.dist / 100 + 0.75, xm + 0.15)), y1 = Math.min(4.5, Math.max(1.95, preview.apex + 0.2));
+  const k = cam(w, h, -0.4, x1, -0.04, y1, 16), X = k.X, Y = k.Y, s = k.s;
+  g.strokeStyle = C.line; g.lineWidth = 1; g.font = '12px "Hanken Grotesk",sans-serif';
+  for (let v = 0.5; v < y1; v += 0.5) { g.beginPath(); g.moveTo(X(-0.4), Y(v)); g.lineTo(w, Y(v)); g.stroke(); label(g, `${v.toFixed(1)} m`, X(-0.38), Y(v) - 4); }
+  g.fillStyle = C.conc; g.fillRect(0, Y(0), w, h - Y(0)); label(g, 'tiles', X(-0.38), Y(0) + 14);
+  const ey = Wd.exitY;
+  g.fillStyle = C.conc; g.strokeStyle = C.ink; g.lineWidth = 1.5; const fb = 0.03, rt = ey + 0.06;
+  g.fillRect(X(-0.225), Y(rt), 0.45 * s, (rt - fb) * s); g.strokeRect(X(-0.225), Y(rt), 0.45 * s, (rt - fb) * s);
+  label(g, 'robot (450 mm, turret on centre)', X(0), Y(fb) - 6, 'center');
+  g.strokeStyle = '#5b2bd6'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(X(Wd.def.A[0]), Y(Wd.def.A[1])); g.lineTo(X(Wd.def.B[0]), Y(Wd.def.B[1])); g.stroke(); g.lineCap = 'butt';
+  // hive from the field CAD: A-frame, base, pivot, beam, both cells
+  const hx = Wd.hx, poly = (pts, fill, stroke, lw) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.closePath();
+    if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.stroke(); } };
+  g.fillStyle = 'rgba(214,40,40,.10)'; g.fillRect(X(hx - 0.495), Y(0.06), 0.99 * s, 0.06 * s);
+  g.strokeStyle = C.mute; g.lineWidth = 3; g.beginPath(); g.moveTo(X(hx - 0.484), Y(0)); g.lineTo(X(hx - 0.03), Y(1.06)); g.lineTo(X(hx + 0.484), Y(0)); g.stroke();
+  g.fillStyle = C.ink; g.fillRect(X(hx - 0.495), Y(0.05), 0.04 * s, 0.05 * s); g.fillRect(X(hx + 0.455), Y(0.05), 0.04 * s, 0.05 * s);
+  poly(Wd.acm.concat([[hx + 0.11, 0.865]]), C.conc, C.mute, 1);
+  const T = Wd.toW, box = sg => [T(sg * 0.24, -0.045), T(sg * 0.543, -0.045), T(sg * 0.543, 0.33), T(sg * 0.24, 0.33)];
+  g.globalAlpha = 0.45; poly(box(-1), C.conc, C.ink, 1.5); g.globalAlpha = 1;
+  g.strokeStyle = C.ink; g.lineWidth = 3; g.beginPath(); g.moveTo(X(T(-0.545, -0.056)[0]), Y(T(-0.545, -0.056)[1])); g.lineTo(X(T(0.545, -0.056)[0]), Y(T(0.545, -0.056)[1])); g.stroke();
+  const up = box(1); poly(up, 'rgba(255,230,0,.22)', null);
+  g.strokeStyle = C.ink; g.lineWidth = 3; g.beginPath(); g.moveTo(X(up[1][0]), Y(up[1][1])); g.lineTo(X(up[0][0]), Y(up[0][1])); g.lineTo(X(up[3][0]), Y(up[3][1])); g.lineTo(X(up[2][0]), Y(up[2][1])); g.stroke();
+  g.setLineDash([4, 4]); g.strokeStyle = '#b8a300'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(X(up[1][0]), Y(up[1][1])); g.lineTo(X(up[2][0]), Y(up[2][1])); g.stroke(); g.setLineDash([]);
+  g.fillStyle = C.ink; g.beginPath(); g.arc(X(hx), Y(1.1165), 5, 0, 7); g.fill();
+  { const m = Wd.mouth.c, fit = Wd.sg > 0; label(g, 'raised cell mouth · centre 151 cm', X(m[0]) + (fit ? -10 : 10), Y(Wd.mouth.hi[1]) - 12, fit ? 'right' : 'left'); }
+  label(g, 'pivot 111.65 cm', X(hx) + 10, Y(1.1165) + 22);
+  label(g, 'hive base', X(hx), Y(0) - 14, 'center');
+  if (0.225 > hx - 0.495) { g.font = '600 13px "Hanken Grotesk",sans-serif'; g.fillStyle = '#d62828'; g.textAlign = 'left'; g.fillText('Robot overlaps the hive base — move it back', X(-0.38), Y(y1) + 34); }
+  // distance dimension
+  g.strokeStyle = C.mute; g.lineWidth = 1; const dy = Y(0) + 26; g.beginPath(); g.moveTo(X(0), dy); g.lineTo(X(hx), dy); g.moveTo(X(0), dy - 5); g.lineTo(X(0), dy + 5); g.moveTo(X(hx), dy - 5); g.lineTo(X(hx), dy + 5); g.stroke();
+  label(g, `${P.dist} cm to hive centre`, X(hx / 2), dy - 6, 'center');
+  // predicted path, traces, live balls
+  g.setLineDash([5, 5]); g.strokeStyle = C.mute; g.lineWidth = 1.5; polyline(g, preview.path, 0, X, Y); g.setLineDash([]);
+  g.lineWidth = 2.5; traces.forEach((t, i) => { g.globalAlpha = 0.35 + 0.65 * (i + 1) / traces.length; g.strokeStyle = RC[t.res]; polyline(g, t.path, 0, X, Y); }); g.globalAlpha = 1;
+  const r = Math.max(3, P.ballD / 2000 * s);
+  for (const b of flying) { g.strokeStyle = C.ink; g.lineWidth = 1.5; polyline(g, b.path.concat([b.x, b.y]), 0, X, Y); ball(g, X(b.x), Y(b.y), r); }
+  for (const l of landed) { g.globalAlpha = Math.max(0, 1 - (simT - l.t) / 2.5); ball(g, X(l.x), Y(l.y), r);
+    g.font = '600 13px "Hanken Grotesk",sans-serif'; g.fillStyle = C.ink; g.textAlign = 'center'; g.fillText(l.res, X(l.x), Y(l.y) - r - 8); g.globalAlpha = 1; }
+}
+
+// ---------- rpm chart
+function drawRpm() {
+  const [g, w, h] = fitCanvas($('c3')); g.clearRect(0, 0, w, h);
+  const L = 44, R = 10, T = 10, B = 24, t1 = simT, t0 = t1 - 3, ymax = Math.max(1000, P.rpm * 1.2);
+  const X = t => L + (t - t0) / 3 * (w - L - R), Y = v => h - B - v / ymax * (h - T - B);
+  g.font = '12px "Hanken Grotesk",sans-serif'; g.fillStyle = C.mute; g.strokeStyle = C.line; g.lineWidth = 1; g.textAlign = 'right';
+  const st = ymax > 4000 ? 1000 : 500; for (let v = 0; v <= ymax; v += st) { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(w - R, Y(v)); g.stroke(); g.fillText(v, L - 6, Y(v) + 4); }
+  g.textAlign = 'center'; g.fillText('last 3 s', (L + w) / 2, h - 6);
+  g.fillStyle = 'rgba(255,230,0,.45)'; g.fillRect(L, Y(P.rpm + P.tol), w - L - R, Y(P.rpm - P.tol) - Y(P.rpm + P.tol));
+  g.strokeStyle = '#d62828'; g.lineWidth = 1.5; for (const t of shotMarks) { g.beginPath(); g.moveTo(X(t), T); g.lineTo(X(t), h - B); g.stroke(); }
+  [[2, '#9a9a95'], [1, C.ink]].forEach(([j, col]) => { g.strokeStyle = col; g.lineWidth = 2; g.beginPath();
+    hist.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[j])) : g.moveTo(X(p[0]), Y(p[j]))); g.stroke(); });
+}
+
+// ---------- tuning map
+const MX = { dist: ['Exit → hive centre', 'cm', 80, 300, 23], defAngle: ['Deflector angle', '°', 55, 89, 35], exitH: ['Exit height', 'cm', 15, 60, 31] };
+const RES = ['Scored', 'Bounced out', 'Hit rim / wall', 'Hit hive frame', 'Short', 'Long', 'Too low'];
+const map = { key: 'dist', grid: null, col: 0, done: false, running: false, stale: false, ny: 101, y0: 1000, y1: 6000 };
+$('lg').innerHTML = RES.map(r => `<span><i style="background:${RC[r]}"></i>${r}</span>`).join('');
+function runMap() {
+  const [, , a, b, nx] = MX[map.key = $('mx').value]; map.nx = nx; map.x0 = a; map.x1 = b; map.grid = new Int8Array(nx * map.ny).fill(-1);
+  map.col = 0; map.done = false; map.running = true; map.stale = false; map.P = { ...P }; $('tbl').innerHTML = ''; $('bMap').textContent = 'Running…';
+  const chunk = () => { const t = performance.now();
+    while (map.col < map.nx && performance.now() - t < 30) { const xv = map.x0 + (map.x1 - map.x0) * map.col / (map.nx - 1), q = { ...map.P, [map.key]: xv };
+      for (let j = 0; j < map.ny; j++) { const rpm = map.y0 + (map.y1 - map.y0) * j / (map.ny - 1); map.grid[map.col * map.ny + j] = RES.indexOf(simulate(q, rpm, rpm * q.rightPct / 100).result); }
+      map.col++; }
+    drawMap(); if (map.col < map.nx) requestAnimationFrame(chunk); else { map.done = true; map.running = false; $('bMap').textContent = 'Run map'; drawMap(); table(); } };
+  chunk();
+}
+let mk;
+function drawMap() {
+  const [g, w, h] = fitCanvas($('c4')); g.clearRect(0, 0, w, h); if (!map.grid) { label(g, 'Press “Run map” to sweep roller rpm against the chosen setting.', 16, 28); return; }
+  const L = 52, R = 10, T = 10, B = 36, cw = (w - L - R) / map.nx, ch = (h - T - B) / map.ny;
+  mk = { L, T, cw, ch, h, B };
+  for (let i = 0; i < map.nx; i++) for (let j = 0; j < map.ny; j++) { const v = map.grid[i * map.ny + j]; if (v < 0) continue;
+    g.fillStyle = RC[RES[v]]; g.fillRect(L + i * cw, h - B - (j + 1) * ch, Math.ceil(cw), Math.ceil(ch)); }
+  g.font = '12px "Hanken Grotesk",sans-serif'; g.fillStyle = C.mute; g.textAlign = 'right';
+  for (let v = 1000; v <= 6000; v += 1000) g.fillText(v, L - 6, h - B - (v - map.y0) / (map.y1 - map.y0) * (h - T - B) + 4);
+  g.save(); g.translate(12, (h - B + T) / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillText('roller rpm', 0, 0); g.restore();
+  const [nm, un] = MX[map.key]; g.textAlign = 'center'; const ticks = 5;
+  for (let i = 0; i <= ticks; i++) { const v = map.x0 + (map.x1 - map.x0) * i / ticks; g.fillText(Math.round(v), L + (i / ticks) * (w - L - R - cw) + cw / 2, h - B + 16); }
+  g.fillText(`${nm} (${un})`, (L + w) / 2, h - 4);
+  const cx = L + (P[map.key] - map.x0) / (map.x1 - map.x0) * (w - L - R - cw) + cw / 2, cy = h - B - (P.rpm - map.y0) / (map.y1 - map.y0) * (h - T - B);
+  g.strokeStyle = C.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx - 10, cy); g.lineTo(cx + 10, cy); g.moveTo(cx, cy - 10); g.lineTo(cx, cy + 10); g.stroke();
+  g.beginPath(); g.arc(cx, cy, 6, 0, 7); g.stroke();
+  if (map.stale) { g.fillStyle = C.bg; g.fillRect(L, T, 260, 24); g.fillStyle = C.ink; g.textAlign = 'left'; g.fillText('Settings changed since this run — run again.', L + 6, T + 16); }
+}
+function cellAt(e) { if (!mk || !map.grid) return null; const rc = $('c4').getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top;
+  const i = Math.floor((x - mk.L) / mk.cw), j = Math.floor((mk.h - mk.B - y) / mk.ch); if (i < 0 || j < 0 || i >= map.nx || j >= map.ny) return null;
+  return { i, j, xv: map.x0 + (map.x1 - map.x0) * i / (map.nx - 1), rpm: map.y0 + (map.y1 - map.y0) * j / (map.ny - 1), v: map.grid[i * map.ny + j] }; }
+$('c4').addEventListener('pointermove', e => { const c = cellAt(e); const [nm, un] = MX[map.key];
+  $('tip').textContent = c && c.v >= 0 ? `${nm} ${c.xv.toFixed(1)} ${un} · ${Math.round(c.rpm)} rpm → ${RES[c.v]}` : ''; });
+$('c4').addEventListener('click', e => { const c = cellAt(e); if (!c) return; P[map.key] = +c.xv.toFixed(1); P.rpm = Math.round(c.rpm / 50) * 50; syncUI(); rebuild(map.key); drawMap(); });
+function table() {
+  if (map.key !== 'dist') { $('tbl').innerHTML = ''; return; }
+  const rows = []; for (let i = 0; i < map.nx; i++) { let best = null, run = null;
+    for (let j = 0; j <= map.ny; j++) { const ok = j < map.ny && map.grid[i * map.ny + j] === 0;
+      if (ok && !run) run = [j, j]; else if (ok) run[1] = j; else if (run) { if (!best || run[1] - run[0] > best[1] - best[0]) best = run; run = null; } }
+    if (best) { const rp = j => map.y0 + (map.y1 - map.y0) * j / (map.ny - 1), d = map.x0 + (map.x1 - map.x0) * i / (map.nx - 1);
+      rows.push([Math.round(d), Math.round((rp(best[0]) + rp(best[1])) / 2 / 10) * 10, Math.round((rp(best[1]) - rp(best[0])) / 2)]); } }
+  if (!rows.length) { $('tbl').innerHTML = '<p>No distance scored in this rpm range. Try a steeper deflector or a different pivot.</p>'; return; }
+  const code = `// horizontal distance (cm) from shooter exit to hive centre -> roller rpm, from the pollen shooter sim\n// deflector ${map.P.defAngle}°, grip ${map.P.eta}, exit height ${map.P.exitH} cm (window ± shown in comments)\nstatic final double[][] RPM_TABLE = {\n` +
+    rows.map(r => `    {${r[0]}, ${r[1]}},   // ±${r[2]} rpm`).join('\n') + '\n};';
+  $('tbl').innerHTML = `<h2 style="font-size:18px;margin-top:14px">Distance → rpm lookup for your TeleOp</h2><p class="sub">Centre of the widest scoring band at each distance. Narrow windows mean rpm droop between shots will cause misses.</p><button id="cp">Copy Java</button><pre id="code"></pre>`;
+  $('code').textContent = code;
+  $('cp').addEventListener('click', async () => { try { await navigator.clipboard.writeText(code); $('cp').textContent = 'Copied'; } catch (e) { $('cp').textContent = 'Select the text below to copy'; } });
+}
+
+// ---------- calibration
+$('calGo').addEventListener('click', () => { const rpm = +$('calR').value, hc = +$('calH').value / 100;
+  if (!(rpm > 0 && hc > 0)) { $('calOut').textContent = 'Enter an rpm and a rise above zero.'; return; }
+  const r = P.ballD / 2000, k = 0.5 * 1.2 * P.Cd * Math.PI * r * r / (P.ballM / 1000), v = Math.sqrt((Math.exp(2 * k * hc) - 1) * 9.81 / k), eta = v / surf(rpm, P);
+  if (eta > 1.05) { $('calOut').textContent = `That needs ${v.toFixed(2)} m/s, faster than the roller surface (${surf(rpm, P).toFixed(2)} m/s). Check the rpm or the measurement.`; return; }
+  P.eta = Math.max(0.2, Math.min(1, +eta.toFixed(2))); syncUI(); rebuild('eta');
+  $('calOut').textContent = `Launch speed ≈ ${v.toFixed(2)} m/s (drag included) → grip efficiency set to ${P.eta}.`; });
+
+// ---------- buttons and keys
+$('bAll').addEventListener('click', () => startSeq(false));
+$('bOne').addEventListener('click', () => startSeq(true));
+$('bRel').addEventListener('click', () => { if (seq.mode === 'none') reload(); });
+$('bIdle').addEventListener('click', e => { idleOn = !idleOn; e.currentTarget.setAttribute('aria-pressed', idleOn); e.currentTarget.textContent = idleOn ? 'Rollers idling' : 'Rollers off'; });
+$('bClr').addEventListener('click', () => { traces = []; landed = []; });
+$('bReset').addEventListener('click', () => { P = { ...DEFAULTS }; syncUI(); rebuild('reset'); reload(); });
+$('bMap').addEventListener('click', () => { if (!map.running) runMap(); });
+document.querySelectorAll('input[name=spd]').forEach(r => r.addEventListener('change', e => speed = +e.target.value));
+addEventListener('keydown', e => { if (e.target.closest('input,select,textarea,button')) return;
+  if (e.code === 'Space') { e.preventDefault(); startSeq(false); } else if (e.key === 'r' || e.key === 'R') { if (seq.mode === 'none') reload(); } });
+
+// ---------- loop
+readColors(); new MutationObserver(readColors).observe(document.documentElement, { attributes: true });
+const mq = matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener && mq.addEventListener('change', readColors);
+syncUI(); rebuild(); reload(); rl.L = rl.R = P.rpm * Math.PI / 30 * 0.6; drawMap();
+let last = performance.now();
+function frame(now) {
+  const real = Math.min(0.05, (now - last) / 1000); last = now; let sim = real * speed;
+  while (sim > 1e-9) { const d = Math.min(0.0005, sim); tick(d); sim -= d; }
+  drawShooter(); drawField(); drawRpm(); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+setTimeout(() => startSeq(false), 900);
+new ResizeObserver(() => drawMap()).observe($('f4'));
+}
+</script>
+</body>
+</html>
