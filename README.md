@@ -43,6 +43,8 @@ Not modelled: ball-to-ball collisions, and the variation across the cell's width
 
 **Still guesses (measure these on the robot):**
 - grip efficiency (0.32, back-calculated from the robot scoring at 4900 rpm from its 95 cm orbit)
+
+Distances in the sim are measured from the shooter exit (the turret axis) to the TeleOp's aim point, by default Y55, which is 43.2 cm from the hive centre, so they match `SHOOT_DISTANCE_FRONT_CM`.
 - exit height above the tiles (25 cm)
 - deflector and hive bounciness
 

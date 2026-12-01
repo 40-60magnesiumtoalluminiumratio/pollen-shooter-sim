@@ -5,7 +5,7 @@ const DEFAULTS = {
   rpm: 4900, eta: 0.32, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72, growth: 5,
   defAngle: 76, defLen: 104, defPx: -55, defPy: 67, eDef: 0.55, muDef: 0.35,
   ballD: 71, ballM: 25, Cd: 0.47, magnus: 1, eHive: 0.45,
-  dist: 128, exitH: 25, side: 1,
+  dist: 95, aimOff: 43.2, exitH: 25, side: 1,
   J: 1200, motFree: 6000, motStall: 0.105, motFric: 0.004, drainK: 0, kP: 12, tol: 30, gateDelay: 0.3, vT: 1.0, nBalls: 3,
 };
 
@@ -21,7 +21,8 @@ function makeWorld(p) {
   // BIOBUZZ hive from the field STEP (am-5853): pivot 1.1165 m up at the hive centre, beam tilted 30 deg.
   // Cell frame: u along the beam (outward), v across it. Each cell spans u 0.240..0.543, v -0.045..0.330
   // (centre section of the pentagon profile); closed at u=0.240 (back skin), mouth open at u=0.543.
-  const HX = p.dist / 100, sg = p.side, PZ = 1.1165, th = Math.PI / 6, cu = Math.cos(th), su = Math.sin(th);
+  // dist = exit → aim point (the TeleOp's orbit point, e.g. Y55); aimOff = aim point → hive centre
+  const HX = (p.dist + (p.aimOff || 0)) / 100, sg = p.side, PZ = 1.1165, th = Math.PI / 6, cu = Math.cos(th), su = Math.sin(th);
   const toW = (uu, vv) => { const s = uu * cu - vv * su, z = PZ + uu * su + vv * cu; return [HX - sg * s, z]; };
   w.hx = HX; w.sg = sg; w.toW = toW;
   w.cell = { U0: 0.240, U1: 0.543, V0: -0.045, V1: 0.330, PZ, cu, su };

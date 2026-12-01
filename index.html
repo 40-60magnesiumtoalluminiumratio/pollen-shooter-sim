@@ -120,7 +120,7 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
   <div class="bar" style="margin:6px 0">
     <label class="chk">Across
       <select id="mx" style="width:auto;text-align:left">
-        <option value="dist">Distance to hive centre</option><option value="defAngle">Deflector angle</option>
+        <option value="dist">Distance to aim point</option><option value="defAngle">Deflector angle</option>
         <option value="exitH">Exit height</option>
       </select></label>
     <button class="pri" id="bMap">Run map</button>
@@ -142,7 +142,7 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 <li>Feed follows your TeleOp: wait for both rollers inside tolerance, open the gate, start the intake after the gate delay, and keep pushing balls through.</li>
 <li>The hive comes from the official field STEP: pivot 111.65 cm above the tiles at the hive centre, beam tilted 30°, each cell a pentagon-section tube 52 cm wide and 37.5 cm tall running 0.24–0.54 m out along the beam, closed at the inner end and open at the outer end. The raised cell's mouth faces outward and 30° up, centred 151 cm high and 40 cm from the hive centre.</li>
 <li>The side view is a slice through the middle of the cell. Near the cell's sides the roof is lower (about 20 cm above the floor instead of 37.5 cm), so a shot that only just clears the roof here would hit it off-centre. The A-frame legs, at the ends of the cell, are drawn but don't collide. The hive base keeps robots at least 49.5 cm from the hive centre.</li>
-<li>The shooter comes from your shooter STEP. The wheel centres are 141 mm apart. At rest that leaves a 69 mm gap for a 71 mm ball (about 1 mm of squeeze per side), but with the wheels grown 5 mm at 4500 rpm the gap closes to about 64 mm (about 3.5 mm per side). Grip defaults to 0.32, back-calculated from the robot scoring at 4900 rpm from its 95 cm orbit (128 cm from the hive centre). That's well below what the squeeze alone suggests, so measure it. When the wheels slow in a burst they also shrink and grip less. Measure grip to be sure.</li>
+<li>The shooter comes from your shooter STEP. The wheel centres are 141 mm apart. At rest that leaves a 69 mm gap for a 71 mm ball (about 1 mm of squeeze per side), but with the wheels grown 5 mm at 4500 rpm the gap closes to about 64 mm (about 3.5 mm per side). Grip defaults to 0.32, back-calculated from the robot scoring at 4900 rpm from its 95 cm orbit around the Y55 aim point (138 cm from the hive centre). That's well below what the squeeze alone suggests, so measure it. When the wheels slow in a burst they also shrink and grip less. Measure grip to be sure.</li>
 <li>The deflector is a 104 mm plate set at 76° (the angle you're running). The CAD puts its hinge 62 mm behind and 67 mm above the exit point, but at 76° that misses the ball, so the sim uses 55 mm. Measure your real hinge position. The exit point is where the ball leaves the wheels, 12 mm above the wheel axles, on the turret's axis. Exit height above the tiles (25 cm) is a guess: measure it on the robot.</li>
 <li>The transfer path is drawn from your cross-section at 0.351 mm per pixel and is only for the animation. Ball-to-ball collisions are ignored.</li>
 </ul>
@@ -156,7 +156,7 @@ const DEFAULTS = {
   rpm: 4900, eta: 0.32, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72, growth: 5,
   defAngle: 76, defLen: 104, defPx: -55, defPy: 67, eDef: 0.55, muDef: 0.35,
   ballD: 71, ballM: 25, Cd: 0.47, magnus: 1, eHive: 0.45,
-  dist: 128, exitH: 25, side: 1,
+  dist: 95, aimOff: 43.2, exitH: 25, side: 1,
   J: 1200, motFree: 6000, motStall: 0.105, motFric: 0.004, drainK: 0, kP: 12, tol: 30, gateDelay: 0.3, vT: 1.0, nBalls: 3,
 };
 
@@ -172,7 +172,8 @@ function makeWorld(p) {
   // BIOBUZZ hive from the field STEP (am-5853): pivot 1.1165 m up at the hive centre, beam tilted 30 deg.
   // Cell frame: u along the beam (outward), v across it. Each cell spans u 0.240..0.543, v -0.045..0.330
   // (centre section of the pentagon profile); closed at u=0.240 (back skin), mouth open at u=0.543.
-  const HX = p.dist / 100, sg = p.side, PZ = 1.1165, th = Math.PI / 6, cu = Math.cos(th), su = Math.sin(th);
+  // dist = exit → aim point (the TeleOp's orbit point, e.g. Y55); aimOff = aim point → hive centre
+  const HX = (p.dist + (p.aimOff || 0)) / 100, sg = p.side, PZ = 1.1165, th = Math.PI / 6, cu = Math.cos(th), su = Math.sin(th);
   const toW = (uu, vv) => { const s = uu * cu - vv * su, z = PZ + uu * su + vv * cu; return [HX - sg * s, z]; };
   w.hx = HX; w.sg = sg; w.toW = toW;
   w.cell = { U0: 0.240, U1: 0.543, V0: -0.045, V1: 0.330, PZ, cu, su };
@@ -303,7 +304,8 @@ const SL = [
   ['ballD','Diameter',60,80,0.5,'mm'],['ballM','Mass',10,60,0.5,'g'],['Cd','Drag coefficient',0.2,0.8,0.01,''],
   ['eHive','Bounciness off the hive',0.1,0.9,0.01,''],['magnus','Magnus lift from spin','chk']]],
  ['Robot position', [
-  ['dist','Horizontal distance, exit → hive centre',60,300,1,'cm'],['exitH','Exit height above tiles',10,60,0.5,'cm'],
+  ['dist','Distance, exit → aim point (TeleOp orbit distance)',20,250,1,'cm'],
+  ['aimOff','Aim point from hive centre (Y55 = 43.2, Y85 = 33.0)',0,60,0.1,'cm'],['exitH','Exit height above tiles',10,60,0.5,'cm'],
   ['side','Raised cell faces the robot (untick = hive tipped away)','chk']]],
  ['Motors and feed', [
   ['J','Inertia per wheel side',100,10000,10,'g·cm²'],['motFree','Motor free speed @12 V',3000,7000,10,'rpm'],
@@ -315,7 +317,7 @@ const SL = [
 ];
 const STEP = {}; SL.forEach(g => g[1].forEach(d => STEP[d[0]] = d[4]));
 const fmt = (k, v) => { const s = STEP[k]; const dec = s >= 1 ? 0 : s >= 0.1 ? 1 : s >= 0.01 ? 2 : s >= 0.001 ? 3 : 4; return (+v).toFixed(dec); };
-let P; try { P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('pollenSim6') || '{}') }; } catch (e) { P = { ...DEFAULTS }; }
+let P; try { P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('pollenSim7') || '{}') }; } catch (e) { P = { ...DEFAULTS }; }
 
 // ---------- controls
 $('ctl').innerHTML = SL.map(([g, rows]) => `<fieldset><legend>${g}</legend>` + rows.map(d => d[2] === 'chk'
@@ -337,7 +339,7 @@ SL.forEach(g => g[1].forEach(d => { const k = d[0];
 let Wd, preview;
 function rebuild(k) {
   Wd = makeWorld(P); preview = simulate(P, P.rpm, P.rpm * P.rightPct / 100, true);
-  try { localStorage.setItem('pollenSim6', JSON.stringify(P)); } catch (e) {}
+  try { localStorage.setItem('pollenSim7', JSON.stringify(P)); } catch (e) {}
   if (k && map.done && k !== map.key && k !== 'rpm' && !['J','kP','tol','gateDelay','vT','nBalls'].includes(k)) { map.stale = true; drawMap(); }
   if (k === 'nBalls' || k === 'ballD') reload();
   if (!flying.length && !inRoll.length) showStats(preview, null, true);
@@ -530,7 +532,9 @@ function drawField() {
   if (0.225 > hx - 0.495) { g.font = '600 13px "Hanken Grotesk",sans-serif'; g.fillStyle = '#d62828'; g.textAlign = 'left'; g.fillText('Robot overlaps the hive base — move it back', X(-0.38), Y(y1) + 34); }
   // distance dimension
   g.strokeStyle = C.mute; g.lineWidth = 1; const dy = Y(0) + 26; g.beginPath(); g.moveTo(X(0), dy); g.lineTo(X(hx), dy); g.moveTo(X(0), dy - 5); g.lineTo(X(0), dy + 5); g.moveTo(X(hx), dy - 5); g.lineTo(X(hx), dy + 5); g.stroke();
-  label(g, `${P.dist} cm to hive centre`, X(hx / 2), dy - 6, 'center');
+  { const ax = hx - Wd.sg * (P.aimOff || 0) / 100;
+    g.beginPath(); g.moveTo(X(ax), dy - 5); g.lineTo(X(ax), dy + 5); g.stroke();
+    label(g, `${P.dist} cm to aim point`, X(Math.min(ax, hx) / 2), dy - 6, 'center'); }
   // predicted path, traces, live balls
   g.setLineDash([5, 5]); g.strokeStyle = C.mute; g.lineWidth = 1.5; polyline(g, preview.path, 0, X, Y); g.setLineDash([]);
   g.lineWidth = 2.5; traces.forEach((t, i) => { g.globalAlpha = 0.35 + 0.65 * (i + 1) / traces.length; g.strokeStyle = RC[t.res]; polyline(g, t.path, 0, X, Y); }); g.globalAlpha = 1;
@@ -555,7 +559,7 @@ function drawRpm() {
 }
 
 // ---------- tuning map
-const MX = { dist: ['Exit → hive centre', 'cm', 80, 300, 23], defAngle: ['Deflector angle', '°', 55, 89, 35], exitH: ['Exit height', 'cm', 15, 60, 31] };
+const MX = { dist: ['Exit → aim point', 'cm', 30, 250, 23], defAngle: ['Deflector angle', '°', 55, 89, 35], exitH: ['Exit height', 'cm', 15, 60, 31] };
 const RES = ['Scored', 'Bounced out', 'Hit rim / wall', 'Hit hive frame', 'Short', 'Long', 'Too low'];
 const map = { key: 'dist', grid: null, col: 0, done: false, running: false, stale: false, ny: 101, y0: 1000, y1: 6000 };
 $('lg').innerHTML = RES.map(r => `<span><i style="background:${RC[r]}"></i>${r}</span>`).join('');
@@ -601,7 +605,7 @@ function table() {
     if (best) { const rp = j => map.y0 + (map.y1 - map.y0) * j / (map.ny - 1), d = map.x0 + (map.x1 - map.x0) * i / (map.nx - 1);
       rows.push([Math.round(d), Math.round((rp(best[0]) + rp(best[1])) / 2 / 10) * 10, Math.round((rp(best[1]) - rp(best[0])) / 2)]); } }
   if (!rows.length) { $('tbl').innerHTML = '<p>No distance scored in this rpm range. Try a steeper deflector or a different pivot.</p>'; return; }
-  const code = `// horizontal distance (cm) from shooter exit to hive centre -> roller rpm, from the pollen shooter sim\n// deflector ${map.P.defAngle}°, grip ${map.P.eta}, exit height ${map.P.exitH} cm (window ± shown in comments)\nstatic final double[][] RPM_TABLE = {\n` +
+  const code = `// distance (cm) from shooter exit (turret axis) to the aim point -> roller rpm, from the pollen shooter sim\n// aim point ${map.P.aimOff} cm from the hive centre (Y55 = 43.2)\n// deflector ${map.P.defAngle}°, grip ${map.P.eta}, exit height ${map.P.exitH} cm (window ± shown in comments)\nstatic final double[][] RPM_TABLE = {\n` +
     rows.map(r => `    {${r[0]}, ${r[1]}},   // ±${r[2]} rpm`).join('\n') + '\n};';
   $('tbl').innerHTML = `<h2 style="font-size:18px;margin-top:14px">Distance → rpm lookup for your TeleOp</h2><p class="sub">Centre of the widest scoring band at each distance. Narrow windows mean rpm droop between shots will cause misses.</p><button id="cp">Copy Java</button><pre id="code"></pre>`;
   $('code').textContent = code;
