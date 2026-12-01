@@ -1,6 +1,6 @@
-# Pollen shooter simulator (FTC BIOBUZZ 2026–27)
+# Pollen deflector-shooter simulator (FTC BIOBUZZ 2026–27)
 
-A browser simulation of our turret shooter firing pollen into the BIOBUZZ hive.
+A browser simulation of #32893 turret shooter.
 
 It models two opposing 72 mm 30A wheels, the deflector, the transfer (storage → gate → star wheel → wheels) and the raised hive cell.
 
