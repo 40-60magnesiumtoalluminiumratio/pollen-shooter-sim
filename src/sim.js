@@ -6,9 +6,8 @@ const DEFAULTS = {
   defAngle: 67.5, defLen: 104, defPx: -62, defPy: 67, eDef: 0.55, muDef: 0.35,
   ballD: 71, ballM: 25, Cd: 0.47, magnus: 1, eHive: 0.45,
   dist: 170, exitH: 25, side: 1,
-  J: 1200, kP: 12, tol: 100, gateDelay: 0.3, vT: 1.0, nBalls: 3,
+  J: 1200, motFree: 6000, motStall: 0.105, motFric: 0.004, kP: 12, tol: 100, gateDelay: 0.3, vT: 1.0, nBalls: 3,
 };
-const MOTOR = { free: 6000, stall: 0.105, fric: 0.004 };
 
 function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
 
@@ -111,13 +110,13 @@ function simulate(p, rpmL, rpmR, keepPath) {
 
 // ----- roller + motor dynamics (one REV HD Hex per roller, velocity PIDF approximated by F + P)
 function rollerStep(rl, p, dt, on) {
-  const J = p.J * 1e-7, wf = MOTOR.free * Math.PI / 30, tgt = p.rpm * Math.PI / 30;
+  const J = p.J * 1e-7, wf = p.motFree * Math.PI / 30, tgt = p.rpm * Math.PI / 30;
   for (const k of ['L', 'R']) {
     const tg = (k === 'R' ? p.rightPct / 100 : 1) * tgt / p.gear;  // motor-side target
     const wm = rl[k] / p.gear;
     let tau = 0;
-    if (on) { const u = Math.max(-1, Math.min(1, tg / wf + p.kP * (tg - wm) / wf)); tau = MOTOR.stall * (u - wm / wf); }
-    const tr = tau / p.gear - MOTOR.fric * Math.sign(rl[k]);
+    if (on) { const u = Math.max(-1, Math.min(1, tg / wf + p.kP * (tg - wm) / wf)); tau = p.motStall * (u - wm / wf); }
+    const tr = tau / p.gear - p.motFric * Math.sign(rl[k]);
     rl[k] = Math.max(0, rl[k] + tr / J * dt);
   }
 }

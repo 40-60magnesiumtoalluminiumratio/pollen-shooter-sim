@@ -138,7 +138,7 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 <li>Exit speed = grip efficiency × average wheel surface speed (72 mm wheel: 3770 mm/s per 1000 rpm). A speed difference between the rollers adds spin; equal speeds give none.</li>
 <li>The ball is treated as a hollow 25 g shell (a solid polyethylene ball this size would weigh about 180 g). Quadratic air drag and Magnus lift act in flight; light balls slow down a lot.</li>
 <li>Deflector and hive contacts use restitution plus Coulomb friction, so a glancing hit spins the ball up.</li>
-<li>Each roller has its own REV HD Hex motor model (6000 rpm free, 0.105 N·m stall) under a feedforward + P velocity loop, like your RUN_USING_ENCODER setup. Energy removed per ball = ball kinetic energy ÷ grip efficiency.</li>
+<li>Each wheel has its own DC motor model under a feedforward + P velocity loop, like your RUN_USING_ENCODER setup. The defaults are REV HD Hex datasheet values (6000 rpm free, 0.105 N·m stall) and an estimated inertia. Run the <code>ShooterIdent</code> OpMode from the repo to measure your real inertia, free speed, stall torque and friction, then type them into Motors and feed. Energy removed per ball = ball kinetic energy ÷ grip efficiency.</li>
 <li>Feed follows your TeleOp: wait for both rollers inside tolerance, open the gate, start the intake after the gate delay, and keep pushing balls through.</li>
 <li>The hive comes from the official field STEP: pivot 111.65 cm above the tiles at the hive centre, beam tilted 30°, each cell a pentagon-section tube 52 cm wide and 37.5 cm tall running 0.24–0.54 m out along the beam, closed at the inner end and open at the outer end. The raised cell's mouth faces outward and 30° up, centred 151 cm high and 40 cm from the hive centre.</li>
 <li>The side view is a slice through the middle of the cell. Near the cell's sides the roof is lower (about 20 cm above the floor instead of 37.5 cm), so a shot that only just clears the roof here would hit it off-centre. The A-frame legs, at the ends of the cell, are drawn but don't collide. The hive base keeps robots at least 49.5 cm from the hive centre.</li>
@@ -157,9 +157,8 @@ const DEFAULTS = {
   defAngle: 67.5, defLen: 104, defPx: -62, defPy: 67, eDef: 0.55, muDef: 0.35,
   ballD: 71, ballM: 25, Cd: 0.47, magnus: 1, eHive: 0.45,
   dist: 170, exitH: 25, side: 1,
-  J: 1200, kP: 12, tol: 100, gateDelay: 0.3, vT: 1.0, nBalls: 3,
+  J: 1200, motFree: 6000, motStall: 0.105, motFric: 0.004, kP: 12, tol: 100, gateDelay: 0.3, vT: 1.0, nBalls: 3,
 };
-const MOTOR = { free: 6000, stall: 0.105, fric: 0.004 };
 
 function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
 
@@ -262,13 +261,13 @@ function simulate(p, rpmL, rpmR, keepPath) {
 
 // ----- roller + motor dynamics (one REV HD Hex per roller, velocity PIDF approximated by F + P)
 function rollerStep(rl, p, dt, on) {
-  const J = p.J * 1e-7, wf = MOTOR.free * Math.PI / 30, tgt = p.rpm * Math.PI / 30;
+  const J = p.J * 1e-7, wf = p.motFree * Math.PI / 30, tgt = p.rpm * Math.PI / 30;
   for (const k of ['L', 'R']) {
     const tg = (k === 'R' ? p.rightPct / 100 : 1) * tgt / p.gear;  // motor-side target
     const wm = rl[k] / p.gear;
     let tau = 0;
-    if (on) { const u = Math.max(-1, Math.min(1, tg / wf + p.kP * (tg - wm) / wf)); tau = MOTOR.stall * (u - wm / wf); }
-    const tr = tau / p.gear - MOTOR.fric * Math.sign(rl[k]);
+    if (on) { const u = Math.max(-1, Math.min(1, tg / wf + p.kP * (tg - wm) / wf)); tau = p.motStall * (u - wm / wf); }
+    const tr = tau / p.gear - p.motFric * Math.sign(rl[k]);
     rl[k] = Math.max(0, rl[k] + tr / J * dt);
   }
 }
@@ -302,12 +301,14 @@ const SL = [
   ['dist','Horizontal distance, exit → hive centre',60,300,1,'cm'],['exitH','Exit height above tiles',10,60,0.5,'cm'],
   ['side','Raised cell faces the robot (untick = hive tipped away)','chk']]],
  ['Motors and feed', [
-  ['J','Inertia per roller side',100,10000,50,'g·cm²'],['kP','Velocity loop P gain',0,60,1,''],
+  ['J','Inertia per wheel side',100,10000,10,'g·cm²'],['motFree','Motor free speed @12 V',3000,7000,10,'rpm'],
+  ['motStall','Motor stall torque @12 V',0.03,0.3,0.001,'N·m'],['motFric','Friction torque',0,0.03,0.0005,'N·m'],
+  ['kP','Velocity loop P gain',0,60,1,''],
   ['tol','Ready tolerance',20,500,10,'rpm'],['gateDelay','Gate → intake delay',0,1,0.05,'s'],
   ['vT','Transfer speed',0.2,3,0.05,'m/s'],['nBalls','Balls loaded',1,4,1,'']]],
 ];
 const STEP = {}; SL.forEach(g => g[1].forEach(d => STEP[d[0]] = d[4]));
-const fmt = (k, v) => { const s = STEP[k]; const dec = s >= 1 ? 0 : s >= 0.1 ? 1 : 2; return (+v).toFixed(dec); };
+const fmt = (k, v) => { const s = STEP[k]; const dec = s >= 1 ? 0 : s >= 0.1 ? 1 : s >= 0.01 ? 2 : s >= 0.001 ? 3 : 4; return (+v).toFixed(dec); };
 let P; try { P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('pollenSim3') || '{}') }; } catch (e) { P = { ...DEFAULTS }; }
 
 // ---------- controls

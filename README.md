@@ -46,6 +46,25 @@ Not modelled: ball-to-ball collisions, and the variation across the cell's width
 - exit height above the tiles (25 cm)
 - deflector and hive bounciness
 
+## Measuring the motors and wheel inertia
+
+`ftc/ShooterIdent.java` is an OpMode ("Shooter Ident (sim params)", Debug group) that measures, for each shooter wheel:
+- inertia (wheel + adapter + hub + motor rotor)
+- motor free speed and stall torque at 12 V
+- friction torque
+
+Copy it into `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/`, then:
+1. Take every ball out of the shooter, keep the gate closed and hands clear.
+2. Start the OpMode and press A to test each wheel (B skips one). Each wheel takes about a minute.
+3. Type the results from the Driver Station into the sim's **Motors and feed** section.
+
+Every sample is also saved to `/sdcard/FIRST/shooter_ident.csv` on the Control Hub.
+
+How it works:
+- **Motor constants:** it runs the wheel at six steady powers and fits the motor's back-EMF constant and winding resistance from speed, current and battery voltage.
+- **Inertia:** it compares full-power spin-up with coast-down at the same speeds, so friction cancels out. Two other methods (coast-down ÷ friction, and the spin-up time constant) are shown as a cross-check.
+- **Tested** against a simulated motor with noisy, 28-tick-encoder data: inertia within about 2% and motor constants within 0.5%.
+
 ## Calibrating
 
 1. Swing the deflector out of the way and shoot straight up at a known rpm, logged from the encoders.
