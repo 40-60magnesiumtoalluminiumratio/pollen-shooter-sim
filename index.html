@@ -135,14 +135,14 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 <section class="band" style="background:var(--plane)"><div class="wrap">
 <h2>How the model works, and what's a guess</h2>
 <ul class="notes">
-<li>Exit speed = grip efficiency × average wheel surface speed (72 mm wheel: 3770 mm/s per 1000 rpm). A speed difference between the rollers adds spin; equal speeds give none.</li>
+<li>Exit speed = grip efficiency × average wheel surface speed. The 30A wheels grow when spun: the sim adds the measured growth (5 mm in diameter at 4500 rpm) scaled with rpm², so the rim speed rises a little faster than the rpm. A speed difference between the rollers adds spin; equal speeds give none.</li>
 <li>The ball is treated as a hollow 25 g shell (a solid polyethylene ball this size would weigh about 180 g). Quadratic air drag and Magnus lift act in flight; light balls slow down a lot.</li>
 <li>Deflector and hive contacts use restitution plus Coulomb friction, so a glancing hit spins the ball up.</li>
 <li>Each wheel has its own DC motor model under a feedforward + P velocity loop, like your RUN_USING_ENCODER setup. The defaults are REV HD Hex datasheet values (6000 rpm free, 0.105 N·m stall) and an estimated inertia. Run the <code>ShooterIdent</code> OpMode from the repo to measure your real inertia, free speed, stall torque and friction, then type them into Motors and feed. Energy each ball removes from the wheels is the measured burst load factor × ball mass × wheel surface speed², from the OpMode's burst test. Until you measure it, the sim estimates it as ball kinetic energy ÷ grip efficiency (about 0.5 × grip).</li>
 <li>Feed follows your TeleOp: wait for both rollers inside tolerance, open the gate, start the intake after the gate delay, and keep pushing balls through.</li>
 <li>The hive comes from the official field STEP: pivot 111.65 cm above the tiles at the hive centre, beam tilted 30°, each cell a pentagon-section tube 52 cm wide and 37.5 cm tall running 0.24–0.54 m out along the beam, closed at the inner end and open at the outer end. The raised cell's mouth faces outward and 30° up, centred 151 cm high and 40 cm from the hive centre.</li>
 <li>The side view is a slice through the middle of the cell. Near the cell's sides the roof is lower (about 20 cm above the floor instead of 37.5 cm), so a shot that only just clears the roof here would hit it off-centre. The A-frame legs, at the ends of the cell, are drawn but don't collide. The hive base keeps robots at least 49.5 cm from the hive centre.</li>
-<li>The shooter comes from your shooter STEP. The wheel centres are 141 mm apart, which leaves a 69 mm gap for a 71 mm ball: about 1 mm of squeeze per side, and only about 24 mm of travel in contact. That's why grip efficiency defaults to 0.45. Measure it to be sure.</li>
+<li>The shooter comes from your shooter STEP. The wheel centres are 141 mm apart. At rest that leaves a 69 mm gap for a 71 mm ball (about 1 mm of squeeze per side), but with the wheels grown 5 mm at 4500 rpm the gap closes to about 64 mm (about 3.5 mm per side). That's why grip efficiency defaults to 0.65, my estimate for that squeeze. When the wheels slow in a burst they also shrink and grip less. Measure grip to be sure.</li>
 <li>The deflector is a 104 mm plate set at 76° (the angle you're running). The CAD puts its hinge 62 mm behind and 67 mm above the exit point, but at 76° that misses the ball, so the sim uses 55 mm. Measure your real hinge position. The exit point is where the ball leaves the wheels, 12 mm above the wheel axles, on the turret's axis. Exit height above the tiles (25 cm) is a guess: measure it on the robot.</li>
 <li>The transfer path is drawn from your cross-section at 0.351 mm per pixel and is only for the animation. Ball-to-ball collisions are ignored.</li>
 </ul>
@@ -153,7 +153,7 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 // Shooter-local origin = centre of the ball as it leaves the roller nip.
 const G = 9.81, RHO = 1.2;
 const DEFAULTS = {
-  rpm: 3800, eta: 0.45, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72,
+  rpm: 2600, eta: 0.65, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72, growth: 5,
   defAngle: 76, defLen: 104, defPx: -55, defPy: 67, eDef: 0.55, muDef: 0.35,
   ballD: 71, ballM: 25, Cd: 0.47, magnus: 1, eHive: 0.45,
   dist: 120, exitH: 25, side: 1,
@@ -190,7 +190,9 @@ function makeWorld(p) {
   return w;
 }
 
-function surf(rpm, p) { return rpm * 2 * Math.PI / 60 * p.rollerD / 2000; }
+// 30A wheels grow when spun: diameter = rest diameter + growth·(rpm/4500)² (centrifugal stretch ∝ speed²)
+function wheelD(rpm, p) { return p.rollerD + (p.growth || 0) * (rpm / 4500) ** 2; }
+function surf(rpm, p) { return rpm * 2 * Math.PI / 60 * wheelD(rpm, p) / 2000; }
 
 // ball state leaving the nip; rpmL/rpmR = roller speeds at that instant
 function launch(w, rpmL, rpmR) {
@@ -280,7 +282,7 @@ function rollerDrain(rl, p, v0, om) {
 }
 const rpmOf = w => w * 30 / Math.PI;
 
-if (typeof module !== 'undefined') module.exports = { DEFAULTS, makeWorld, launch, step, simulate, rollerStep, rollerDrain, rpmOf, surf };
+if (typeof module !== 'undefined') module.exports = { DEFAULTS, makeWorld, launch, step, simulate, rollerStep, rollerDrain, rpmOf, surf, wheelD };
 
 </script>
 <script>
@@ -291,7 +293,8 @@ const SL = [
  ['Shooter', [
   ['rpm','Roller target speed',500,6000,50,'rpm'],['eta','Grip efficiency (exit ÷ roller surface speed)',0.2,1,0.01,''],
   ['rightPct','Second roller speed',80,120,1,'%'],['gear','Roller ÷ motor speed ratio',0.5,3,0.05,'×'],
-  ['exitTilt','Exit tilt toward deflector',-10,10,0.5,'°'],['rollerD','Roller diameter',50,100,1,'mm']]],
+  ['exitTilt','Exit tilt toward deflector',-10,10,0.5,'°'],['rollerD','Wheel diameter at rest',50,100,1,'mm'],
+  ['growth','Wheel diameter growth at 4500 rpm',0,15,0.5,'mm']]],
  ['Deflector', [
   ['defAngle','Angle from horizontal',20,160,0.5,'°'],['defLen','Length',50,300,1,'mm'],
   ['defPx','Pivot x from exit point',-200,100,1,'mm'],['defPy','Pivot height above exit point',-50,250,1,'mm'],
@@ -312,7 +315,7 @@ const SL = [
 ];
 const STEP = {}; SL.forEach(g => g[1].forEach(d => STEP[d[0]] = d[4]));
 const fmt = (k, v) => { const s = STEP[k]; const dec = s >= 1 ? 0 : s >= 0.1 ? 1 : s >= 0.01 ? 2 : s >= 0.001 ? 3 : 4; return (+v).toFixed(dec); };
-let P; try { P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('pollenSim4') || '{}') }; } catch (e) { P = { ...DEFAULTS }; }
+let P; try { P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('pollenSim5') || '{}') }; } catch (e) { P = { ...DEFAULTS }; }
 
 // ---------- controls
 $('ctl').innerHTML = SL.map(([g, rows]) => `<fieldset><legend>${g}</legend>` + rows.map(d => d[2] === 'chk'
@@ -334,7 +337,7 @@ SL.forEach(g => g[1].forEach(d => { const k = d[0];
 let Wd, preview;
 function rebuild(k) {
   Wd = makeWorld(P); preview = simulate(P, P.rpm, P.rpm * P.rightPct / 100, true);
-  try { localStorage.setItem('pollenSim4', JSON.stringify(P)); } catch (e) {}
+  try { localStorage.setItem('pollenSim5', JSON.stringify(P)); } catch (e) {}
   if (k && map.done && k !== map.key && k !== 'rpm' && !['J','kP','tol','gateDelay','vT','nBalls'].includes(k)) { map.stale = true; drawMap(); }
   if (k === 'nBalls' || k === 'ballD') reload();
   if (!flying.length && !inRoll.length) showStats(preview, null, true);

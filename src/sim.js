@@ -2,7 +2,7 @@
 // Shooter-local origin = centre of the ball as it leaves the roller nip.
 const G = 9.81, RHO = 1.2;
 const DEFAULTS = {
-  rpm: 3800, eta: 0.45, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72,
+  rpm: 2600, eta: 0.65, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72, growth: 5,
   defAngle: 76, defLen: 104, defPx: -55, defPy: 67, eDef: 0.55, muDef: 0.35,
   ballD: 71, ballM: 25, Cd: 0.47, magnus: 1, eHive: 0.45,
   dist: 120, exitH: 25, side: 1,
@@ -39,7 +39,9 @@ function makeWorld(p) {
   return w;
 }
 
-function surf(rpm, p) { return rpm * 2 * Math.PI / 60 * p.rollerD / 2000; }
+// 30A wheels grow when spun: diameter = rest diameter + growth·(rpm/4500)² (centrifugal stretch ∝ speed²)
+function wheelD(rpm, p) { return p.rollerD + (p.growth || 0) * (rpm / 4500) ** 2; }
+function surf(rpm, p) { return rpm * 2 * Math.PI / 60 * wheelD(rpm, p) / 2000; }
 
 // ball state leaving the nip; rpmL/rpmR = roller speeds at that instant
 function launch(w, rpmL, rpmR) {
@@ -129,4 +131,4 @@ function rollerDrain(rl, p, v0, om) {
 }
 const rpmOf = w => w * 30 / Math.PI;
 
-if (typeof module !== 'undefined') module.exports = { DEFAULTS, makeWorld, launch, step, simulate, rollerStep, rollerDrain, rpmOf, surf };
+if (typeof module !== 'undefined') module.exports = { DEFAULTS, makeWorld, launch, step, simulate, rollerStep, rollerDrain, rpmOf, surf, wheelD };
