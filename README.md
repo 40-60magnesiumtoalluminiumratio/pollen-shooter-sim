@@ -74,6 +74,18 @@ How it works:
 - **Inertia:** it compares full-power spin-up with coast-down at the same speeds, so friction cancels out. Two other methods (coast-down ÷ friction, and the spin-up time constant) are shown as a cross-check.
 - **Tested** against a simulated motor with noisy, 28-tick-encoder data: inertia within about 2% and motor constants within 0.5%.
 
+## Measured on the robot (ShooterIdent, Dec 2026)
+
+| | shootermotor1 | shootermotor2 |
+|---|---|---|
+| Inertia per side | 546 g·cm² | 605 g·cm² |
+| Free speed @12 V | 5932 rpm | 5896 rpm |
+| Stall torque @12 V | 0.194 N·m | 0.184 N·m |
+| Friction torque (4500 rpm) | **0.031 N·m** | 0.018 N·m |
+| No-load speed, full power | 5117 rpm @ 12.3 V | 5464 rpm @ 12.4 V |
+
+Burst at 4500 rpm (4 balls): 1.88 J per ball (load factor 0.26), lowest speed 3814 rpm, 284 ms recovery, battery down to 10.7 V. The sim reproduces this burst (3742 rpm lowest, 371 ms recovery at 10.7 V) and motor 1's no-load speed (5132 rpm predicted against 5117 measured).
+
 ## Calibrating
 
 1. Swing the deflector out of the way and shoot straight up at a known rpm, logged from the encoders.

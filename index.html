@@ -138,7 +138,7 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 <li>Exit speed = grip efficiency × average wheel surface speed. The 30A wheels grow when spun: the sim adds the measured growth (5 mm in diameter at 4500 rpm) scaled with rpm², so the rim speed rises a little faster than the rpm. A speed difference between the rollers adds spin; equal speeds give none.</li>
 <li>The ball is treated as a hollow 25 g shell (a solid polyethylene ball this size would weigh about 180 g). Quadratic air drag and Magnus lift act in flight; light balls slow down a lot.</li>
 <li>Deflector and hive contacts use restitution plus Coulomb friction, so a glancing hit spins the ball up.</li>
-<li>Each wheel has its own DC motor model under a feedforward + P velocity loop, like your RUN_USING_ENCODER setup. The defaults are REV HD Hex datasheet values (6000 rpm free, 0.105 N·m stall) and an estimated inertia. Run the <code>ShooterIdent</code> OpMode from the repo to measure your real inertia, free speed, stall torque and friction, then type them into Motors and feed. Energy each ball removes from the wheels is the measured burst load factor × ball mass × wheel surface speed², from the OpMode's burst test. Until you measure it, the sim estimates it as ball kinetic energy ÷ grip efficiency (about 0.5 × grip).</li>
+<li>Each wheel has its own DC motor model under a feedforward + P velocity loop, like your RUN_USING_ENCODER setup. The defaults are your robot's measured values from the <code>ShooterIdent</code> OpMode, averaged over both wheels: inertia 575 g·cm² per side, free speed 5914 rpm, stall torque 0.189 N·m, friction 0.0245 N·m and burst load factor 0.26. <code>shootermotor1</code> has about 70% more friction than <code>shootermotor2</code> (0.031 against 0.018 N·m). Battery voltage matters a lot near top speed: with friction, 11.5 V can only just hold 4900 rpm. Energy each ball removes from the wheels is the measured burst load factor × ball mass × wheel surface speed², from the OpMode's burst test. Until you measure it, the sim estimates it as ball kinetic energy ÷ grip efficiency (about 0.5 × grip).</li>
 <li>Feed follows your TeleOp: wait for both rollers inside tolerance, open the gate, start the intake after the gate delay, and keep pushing balls through.</li>
 <li>The hive comes from the official field STEP: pivot 111.65 cm above the tiles at the hive centre, beam tilted 30°, each cell a pentagon-section tube 52 cm wide and 37.5 cm tall running 0.24–0.54 m out along the beam, closed at the inner end and open at the outer end. The raised cell's mouth faces outward and 30° up, centred 151 cm high and 40 cm from the hive centre.</li>
 <li>The side view is a slice through the middle of the cell. Near the cell's sides the roof is lower (about 20 cm above the floor instead of 37.5 cm), so a shot that only just clears the roof here would hit it off-centre. The A-frame legs, at the ends of the cell, are drawn but don't collide. The hive base keeps robots at least 49.5 cm from the hive centre.</li>
@@ -157,7 +157,7 @@ const DEFAULTS = {
   defAngle: 76, defLen: 104, defPx: -55, defPy: 67, eDef: 0.55, muDef: 0.35,
   ballD: 71, ballM: 25, Cd: 0.47, magnus: 1, eHive: 0.45,
   dist: 95, aimOff: 43.2, exitH: 25, side: 1,
-  J: 1200, motFree: 6000, motStall: 0.105, motFric: 0.004, drainK: 0, kP: 12, tol: 30, gateDelay: 0.3, vT: 1.0, nBalls: 3,
+  J: 575, motFree: 5914, motStall: 0.189, motFric: 0.0245, vbat: 12, drainK: 0.26, kP: 12, tol: 30, gateDelay: 0.3, vT: 1.0, nBalls: 3,
 };
 
 function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
@@ -269,7 +269,7 @@ function rollerStep(rl, p, dt, on) {
     const tg = (k === 'R' ? p.rightPct / 100 : 1) * tgt / p.gear;  // motor-side target
     const wm = rl[k] / p.gear;
     let tau = 0;
-    if (on) { const u = Math.max(-1, Math.min(1, tg / wf + p.kP * (tg - wm) / wf)); tau = p.motStall * (u - wm / wf); }
+    if (on) { const vb = (p.vbat || 12) / 12, u = Math.max(-1, Math.min(1, (tg / wf + p.kP * (tg - wm) / wf) / vb)); tau = p.motStall * (u * vb - wm / wf); }
     const tr = tau / p.gear - p.motFric * Math.sign(rl[k]);
     rl[k] = Math.max(0, rl[k] + tr / J * dt);
   }
@@ -309,7 +309,8 @@ const SL = [
   ['side','Raised cell faces the robot (untick = hive tipped away)','chk']]],
  ['Motors and feed', [
   ['J','Inertia per wheel side',100,10000,10,'g·cm²'],['motFree','Motor free speed @12 V',3000,7000,10,'rpm'],
-  ['motStall','Motor stall torque @12 V',0.03,0.3,0.001,'N·m'],['motFric','Friction torque',0,0.03,0.0005,'N·m'],
+  ['motStall','Motor stall torque @12 V',0.03,0.3,0.001,'N·m'],['motFric','Friction torque',0,0.05,0.0005,'N·m'],
+  ['vbat','Battery voltage under load',9,13.5,0.1,'V'],
   ['drainK','Burst load factor (0 = estimate from grip)',0,1.5,0.01,''],
   ['kP','Velocity loop P gain',0,60,1,''],
   ['tol','Ready tolerance',20,500,10,'rpm'],['gateDelay','Gate → intake delay',0,1,0.05,'s'],
@@ -317,7 +318,7 @@ const SL = [
 ];
 const STEP = {}; SL.forEach(g => g[1].forEach(d => STEP[d[0]] = d[4]));
 const fmt = (k, v) => { const s = STEP[k]; const dec = s >= 1 ? 0 : s >= 0.1 ? 1 : s >= 0.01 ? 2 : s >= 0.001 ? 3 : 4; return (+v).toFixed(dec); };
-let P; try { P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('pollenSim7') || '{}') }; } catch (e) { P = { ...DEFAULTS }; }
+let P; try { P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('pollenSim8') || '{}') }; } catch (e) { P = { ...DEFAULTS }; }
 
 // ---------- controls
 $('ctl').innerHTML = SL.map(([g, rows]) => `<fieldset><legend>${g}</legend>` + rows.map(d => d[2] === 'chk'
@@ -339,7 +340,7 @@ SL.forEach(g => g[1].forEach(d => { const k = d[0];
 let Wd, preview;
 function rebuild(k) {
   Wd = makeWorld(P); preview = simulate(P, P.rpm, P.rpm * P.rightPct / 100, true);
-  try { localStorage.setItem('pollenSim7', JSON.stringify(P)); } catch (e) {}
+  try { localStorage.setItem('pollenSim8', JSON.stringify(P)); } catch (e) {}
   if (k && map.done && k !== map.key && k !== 'rpm' && !['J','kP','tol','gateDelay','vT','nBalls'].includes(k)) { map.stale = true; drawMap(); }
   if (k === 'nBalls' || k === 'ballD') reload();
   if (!flying.length && !inRoll.length) showStats(preview, null, true);
