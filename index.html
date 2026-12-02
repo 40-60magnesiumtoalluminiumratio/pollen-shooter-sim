@@ -138,7 +138,7 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 <li>Exit speed = grip efficiency × average wheel surface speed. The 30A wheels grow when spun: the sim adds the measured growth (5 mm in diameter at 4500 rpm) scaled with rpm², so the rim speed rises a little faster than the rpm. A speed difference between the rollers adds spin; equal speeds give none.</li>
 <li>The ball is treated as a hollow 25 g shell (a solid polyethylene ball this size would weigh about 180 g). Quadratic air drag and Magnus lift act in flight; light balls slow down a lot.</li>
 <li>Deflector and hive contacts use restitution plus Coulomb friction, so a glancing hit spins the ball up.</li>
-<li>Each wheel has its own DC motor model under a feedforward + P velocity loop, like your RUN_USING_ENCODER setup. The defaults are your robot's measured values from the <code>ShooterIdent</code> OpMode, averaged over both wheels: inertia 575 g·cm² per side, free speed 5914 rpm, stall torque 0.189 N·m, friction 0.0245 N·m and burst load factor 0.26. <code>shootermotor1</code> has about 70% more friction than <code>shootermotor2</code> (0.031 against 0.018 N·m). Battery voltage matters a lot near top speed: with friction, 11.5 V can only just hold 4900 rpm. Energy each ball removes from the wheels is the measured burst load factor × ball mass × wheel surface speed², from the OpMode's burst test. Until you measure it, the sim estimates it as ball kinetic energy ÷ grip efficiency (about 0.5 × grip).</li>
+<li>Each wheel has its own DC motor model under a feedforward + P + I velocity loop, like your RUN_USING_ENCODER setup. The defaults are your robot's measured values from the <code>ShooterIdent</code> OpMode, averaged over both wheels: inertia 575 g·cm² per side, free speed 5914 rpm, stall torque 0.189 N·m, friction 0.0245 N·m and burst load factor 0.26. <code>shootermotor1</code> has about 70% more friction than <code>shootermotor2</code> (0.031 against 0.018 N·m). Battery voltage matters a lot near top speed: with friction, 11.5 V can only just hold 4900 rpm. Energy each ball removes from the wheels is the measured burst load factor × ball mass × wheel surface speed², from the OpMode's burst test. Until you measure it, the sim estimates it as ball kinetic energy ÷ grip efficiency (about 0.5 × grip).</li>
 <li>Feed follows your TeleOp: wait for both rollers inside tolerance, open the gate, start the intake after the gate delay, and keep pushing balls through.</li>
 <li>The hive comes from the official field STEP: pivot 111.65 cm above the tiles at the hive centre, beam tilted 30°, each cell a pentagon-section tube 52 cm wide and 37.5 cm tall running 0.24–0.54 m out along the beam, closed at the inner end and open at the outer end. The raised cell's mouth faces outward and 30° up, centred 151 cm high and 40 cm from the hive centre.</li>
 <li>The side view is a slice through the middle of the cell. Near the cell's sides the roof is lower (about 20 cm above the floor instead of 37.5 cm), so a shot that only just clears the roof here would hit it off-centre. The A-frame legs, at the ends of the cell, are drawn but don't collide. The hive base keeps robots at least 49.5 cm from the hive centre.</li>
@@ -157,7 +157,7 @@ const DEFAULTS = {
   defAngle: 76, defLen: 104, defPx: -55, defPy: 67, eDef: 0.55, muDef: 0.35,
   ballD: 71, ballM: 25, Cd: 0.47, magnus: 1, eHive: 0.45,
   dist: 95, aimOff: 43.2, exitH: 25, side: 1,
-  J: 575, motFree: 5914, motStall: 0.189, motFric: 0.0245, vbat: 12, drainK: 0.26, kP: 12, tol: 30, gateDelay: 0.3, vT: 1.0, nBalls: 3,
+  J: 575, motFree: 5914, motStall: 0.189, motFric: 0.0245, vbat: 12, drainK: 0.26, kP: 12, kI: 20, tol: 30, gateDelay: 0.3, vT: 1.0, nBalls: 3,
 };
 
 function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
@@ -262,14 +262,20 @@ function simulate(p, rpmL, rpmR, keepPath) {
   return b;
 }
 
-// ----- roller + motor dynamics (one REV HD Hex per roller, velocity PIDF approximated by F + P)
+// ----- roller + motor dynamics (one REV HD Hex per roller, velocity PIDF approximated by F + P + I)
 function rollerStep(rl, p, dt, on) {
   const J = p.J * 1e-7, wf = p.motFree * Math.PI / 30, tgt = p.rpm * Math.PI / 30;
   for (const k of ['L', 'R']) {
     const tg = (k === 'R' ? p.rightPct / 100 : 1) * tgt / p.gear;  // motor-side target
     const wm = rl[k] / p.gear;
     let tau = 0;
-    if (on) { const vb = (p.vbat || 12) / 12, u = Math.max(-1, Math.min(1, (tg / wf + p.kP * (tg - wm) / wf) / vb)); tau = p.motStall * (u * vb - wm / wf); }
+    const ik = 'i' + k;   // integral term, like the hub's velocity PIDF (removes the friction offset)
+    if (on) {
+      const vb = (p.vbat || 12) / 12, err = (tg - wm) / wf;
+      const raw = (tg / wf + p.kP * err + (rl[ik] || 0)) / vb, u = Math.max(-1, Math.min(1, raw));
+      if (raw === u || Math.sign(err) !== Math.sign(raw)) rl[ik] = Math.max(-1, Math.min(1, (rl[ik] || 0) + (p.kI ?? 20) * err * dt));   // anti-windup
+      tau = p.motStall * (u * vb - wm / wf);
+    } else rl[ik] = 0;
     const tr = tau / p.gear - p.motFric * Math.sign(rl[k]);
     rl[k] = Math.max(0, rl[k] + tr / J * dt);
   }
@@ -312,7 +318,7 @@ const SL = [
   ['motStall','Motor stall torque @12 V',0.03,0.3,0.001,'N·m'],['motFric','Friction torque',0,0.05,0.0005,'N·m'],
   ['vbat','Battery voltage under load',9,13.5,0.1,'V'],
   ['drainK','Burst load factor (0 = estimate from grip)',0,1.5,0.01,''],
-  ['kP','Velocity loop P gain',0,60,1,''],
+  ['kP','Velocity loop P gain',0,60,1,''],['kI','Velocity loop I gain',0,100,1,''],
   ['tol','Ready tolerance',20,500,10,'rpm'],['gateDelay','Gate → intake delay',0,1,0.05,'s'],
   ['vT','Transfer speed',0.2,3,0.05,'m/s'],['nBalls','Balls loaded',1,4,1,'']]],
 ];
@@ -377,7 +383,7 @@ const ready = () => { const t = P.rpm, tol = P.tol; return Math.abs(rpmOf(rl.L) 
 function tick(dt) {
   rollerStep(rl, P, dt, rollersOn()); simT += dt;
   if (rec && ready()) { rec.out.rec = simT - rec.t0; rec = null; renderStats(); }
-  if (seq.mode === 'wait' && ready()) { seq.mode = 'gate'; seq.t = 0; gateTgt = 1; }
+  if (seq.mode === 'wait') { seq.t += dt; if (ready()) { seq.mode = 'gate'; seq.t = 0; gateTgt = 1; } }
   else if (seq.mode === 'gate') { seq.t += dt; if (seq.t >= P.gateDelay) { seq.mode = 'feed'; intake = true; seq.t = 0; } }
   else if (seq.mode === 'feed') {
     if (seq.one && seq.fired >= 1) endSeq();
@@ -482,6 +488,14 @@ function drawShooter() {
   for (const q of queue) { const p = posAt(q.s); ball(g, X(p[0]), Y(p[1]), r); }
   for (const q of inRoll) { const p = posAt(q.s); ball(g, X(p[0]), Y(p[1]), r); }
   for (const b of flying) ball(g, X(b.x), Y(b.y - ey), r);
+  if (seq.mode === 'wait') {   // say what the feed is waiting for
+    const a = Math.round(rpmOf(rl.L)), b2 = Math.round(rpmOf(rl.R)), stuck = seq.t > 2.5;
+    const msg = stuck ? `Can't reach ${P.rpm} ± ${P.tol} rpm (at ${a} / ${b2}): lower rpm or raise battery V`
+                      : `Waiting for ${P.rpm} ± ${P.tol} rpm (at ${a} / ${b2})`;
+    g.font = '600 13px "Hanken Grotesk",sans-serif'; const tw = Math.min(w - 24, g.measureText(msg).width + 16);
+    g.fillStyle = stuck ? '#d62828' : C.ink; g.fillRect(12, h - 40, tw, 28);
+    g.fillStyle = '#fff'; g.textAlign = 'left'; g.save(); g.beginPath(); g.rect(12, h - 40, tw, 28); g.clip(); g.fillText(msg, 20, h - 21); g.restore();
+  }
 }
 // drag the deflector
 let drag = null;
