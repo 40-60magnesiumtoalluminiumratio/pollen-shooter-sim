@@ -5,8 +5,8 @@ const DEFAULTS = {
   rpm: 4900, eta: 0.32, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72, growth: 5,
   defAngle: 76, defLen: 104, defPx: -55, defPy: 67, eDef: 0.55, muDef: 0.35,
   ballD: 71, ballM: 25, Cd: 0.47, magnus: 1, eHive: 0.45,
-  dist: 95, aimOff: 43.2, exitH: 25, side: 1,
-  J: 575, motFree: 5914, motStall: 0.189, motFric: 0.0245, vbat: 12, drainK: 0.26, kP: 12, kI: 20, tol: 30, gateDelay: 0.3, vT: 1.0, nBalls: 3,
+  dist: 95, aimOff: 43.2, exitH: 22, side: 1,
+  J: 575, motFree: 5914, motStall: 0.189, motFric: 0.0245, vbat: 12, drainK: 0.26, kP: 12, kI: 20, tol: 30, gateDelay: 0.3, vT: 1.0, nBalls: 4,
 };
 
 function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }

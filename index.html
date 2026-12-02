@@ -143,7 +143,7 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 <li>The hive comes from the official field STEP: pivot 111.65 cm above the tiles at the hive centre, beam tilted 30°, each cell a pentagon-section tube 52 cm wide and 37.5 cm tall running 0.24–0.54 m out along the beam, closed at the inner end and open at the outer end. The raised cell's mouth faces outward and 30° up, centred 151 cm high and 40 cm from the hive centre.</li>
 <li>The side view is a slice through the middle of the cell. Near the cell's sides the roof is lower (about 20 cm above the floor instead of 37.5 cm), so a shot that only just clears the roof here would hit it off-centre. The A-frame legs, at the ends of the cell, are drawn but don't collide. The hive base keeps robots at least 49.5 cm from the hive centre.</li>
 <li>The shooter comes from your shooter STEP. The wheel centres are 141 mm apart. At rest that leaves a 69 mm gap for a 71 mm ball (about 1 mm of squeeze per side), but with the wheels grown 5 mm at 4500 rpm the gap closes to about 64 mm (about 3.5 mm per side). Grip defaults to 0.32, back-calculated from the robot scoring at 4900 rpm from its 95 cm orbit around the Y55 aim point (138 cm from the hive centre). That's well below what the squeeze alone suggests, so measure it. When the wheels slow in a burst they also shrink and grip less. Measure grip to be sure.</li>
-<li>The deflector is a 104 mm plate set at 76° (the angle you're running). The CAD puts its hinge 62 mm behind and 67 mm above the exit point, but at 76° that misses the ball, so the sim uses 55 mm. Measure your real hinge position. The exit point is where the ball leaves the wheels, 12 mm above the wheel axles, on the turret's axis. Exit height above the tiles (25 cm) is a guess: measure it on the robot.</li>
+<li>The deflector is a 104 mm plate set at 76° (the angle you're running). The sim puts its hinge 55 mm behind and 67 mm above the exit point (the CAD's 62 mm would miss the ball at 76°), which matches the robot. The exit point is where the ball leaves the wheels, 12 mm above the wheel axles, on the turret's axis. Exit height above the tiles is 22 cm, measured on the robot.</li>
 <li>The transfer path is drawn from your cross-section at 0.351 mm per pixel and is only for the animation. Ball-to-ball collisions are ignored.</li>
 </ul>
 </div></section>
@@ -156,8 +156,8 @@ const DEFAULTS = {
   rpm: 4900, eta: 0.32, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72, growth: 5,
   defAngle: 76, defLen: 104, defPx: -55, defPy: 67, eDef: 0.55, muDef: 0.35,
   ballD: 71, ballM: 25, Cd: 0.47, magnus: 1, eHive: 0.45,
-  dist: 95, aimOff: 43.2, exitH: 25, side: 1,
-  J: 575, motFree: 5914, motStall: 0.189, motFric: 0.0245, vbat: 12, drainK: 0.26, kP: 12, kI: 20, tol: 30, gateDelay: 0.3, vT: 1.0, nBalls: 3,
+  dist: 95, aimOff: 43.2, exitH: 22, side: 1,
+  J: 575, motFree: 5914, motStall: 0.189, motFric: 0.0245, vbat: 12, drainK: 0.26, kP: 12, kI: 20, tol: 30, gateDelay: 0.3, vT: 1.0, nBalls: 4,
 };
 
 function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
@@ -324,7 +324,7 @@ const SL = [
 ];
 const STEP = {}; SL.forEach(g => g[1].forEach(d => STEP[d[0]] = d[4]));
 const fmt = (k, v) => { const s = STEP[k]; const dec = s >= 1 ? 0 : s >= 0.1 ? 1 : s >= 0.01 ? 2 : s >= 0.001 ? 3 : 4; return (+v).toFixed(dec); };
-let P; try { P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('pollenSim8') || '{}') }; } catch (e) { P = { ...DEFAULTS }; }
+let P; try { P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('pollenSim9') || '{}') }; } catch (e) { P = { ...DEFAULTS }; }
 
 // ---------- controls
 $('ctl').innerHTML = SL.map(([g, rows]) => `<fieldset><legend>${g}</legend>` + rows.map(d => d[2] === 'chk'
@@ -346,7 +346,7 @@ SL.forEach(g => g[1].forEach(d => { const k = d[0];
 let Wd, preview;
 function rebuild(k) {
   Wd = makeWorld(P); preview = simulate(P, P.rpm, P.rpm * P.rightPct / 100, true);
-  try { localStorage.setItem('pollenSim8', JSON.stringify(P)); } catch (e) {}
+  try { localStorage.setItem('pollenSim9', JSON.stringify(P)); } catch (e) {}
   if (k && map.done && k !== map.key && k !== 'rpm' && !['J','kP','tol','gateDelay','vT','nBalls'].includes(k)) { map.stale = true; drawMap(); }
   if (k === 'nBalls' || k === 'ballD') reload();
   if (!flying.length && !inRoll.length) showStats(preview, null, true);

@@ -38,15 +38,15 @@ Not modelled: ball-to-ball collisions, and the variation across the cell's width
 
 **Shooter:** read from our shooter STEP (`shooter ramp alt motor alt`).
 - Wheel centres are 141 mm apart, giving a 69 mm gap at rest: about 1 mm of squeeze per side on a 71 mm ball. The 30A wheels grow about 5 mm in diameter at 4500 rpm (scaled with rpm² in the sim), closing the gap to about 64 mm, or 3.5 mm of squeeze per side.
-- The deflector is a 104 mm plate. The robot runs it at 76°, not the CAD's 67.5°. At 76° the CAD hinge position (62 mm behind, 67 mm above the exit) misses the ball, so the sim uses 55 mm behind until the real hinge is measured.
+- The deflector is a 104 mm plate. The robot runs it at 76°, not the CAD's 67.5°. At 76° the CAD hinge position (62 mm behind, 67 mm above the exit) misses the ball, so the sim uses 55 mm behind, which matches the robot. The ball leaves the wheels 22 cm above the tiles (measured).
 - The ball rises up the turret axis.
 
 **Still guesses (measure these on the robot):**
 - grip efficiency (0.32, back-calculated from the robot scoring at 4900 rpm from its 95 cm orbit)
+- deflector and hive bounciness
+
 
 Distances in the sim are measured from the shooter exit (the turret axis) to the TeleOp's aim point, by default Y55, which is 43.2 cm from the hive centre, so they match `SHOOT_DISTANCE_FRONT_CM`.
-- exit height above the tiles (25 cm)
-- deflector and hive bounciness
 
 ## Measuring the motors and wheel inertia
 
