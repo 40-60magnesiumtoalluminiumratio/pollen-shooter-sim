@@ -943,7 +943,7 @@ new ResizeObserver(() => drawMap()).observe($('f4'));
 (() => {
 const $ = id => document.getElementById(id), MAX = 300;
 // reviews live in a public jsonbin.io bin as {"reviews":[{name,team,text,ts}]}; anyone can read it, the access key can only read and update bins
-const BIN = '6b1596d29ae09061bb9bc178', WKEY = '';
+const BIN = '6b1596d29ae09061bb9bc178', WKEY = '$2a$10$ViZqC4SQ9I1vKR3TiJEKSerqRK37pBJBvhHnONIhORCbAF8.ZsW9K';
 const API = `https://api.jsonbin.io/v3/b/${BIN}`, KEEP = 300;
 const track = $('rvTrack'), form = $('rvForm'), nameI = $('rvName'), teamI = $('rvTeam'), textI = $('rvText'), msg = $('rvMsg');
 // The Claude-hosted copy may not call other sites, so it points to the GitHub site, where reviews are read and posted.
