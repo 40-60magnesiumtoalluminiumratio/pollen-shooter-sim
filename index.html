@@ -182,8 +182,8 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 <form class="rv-form" id="rvForm" novalidate>
   <label>Your name <span>(required)</span><input id="rvName" maxlength="40" required autocomplete="name"></label>
   <label>Team number <span>(optional, leave empty to stay anonymous)</span><input id="rvTeam" inputmode="numeric" maxlength="6" placeholder="e.g. 12345"></label>
-  <label class="rv-full">Review<textarea id="rvText" maxlength="200" required></textarea></label>
-  <div class="rv-row rv-full"><button class="pri" type="submit" id="rvSend">Post review</button><span id="rvCount">0 / 200</span><span id="rvMsg" role="status"></span></div>
+  <label class="rv-full">Review<textarea id="rvText" maxlength="300" required></textarea></label>
+  <div class="rv-row rv-full"><button class="pri" type="submit" id="rvSend">Post review</button><span id="rvCount">0 / 300</span><span id="rvMsg" role="status"></span></div>
 </form>
 <p class="sub" style="font-size:13px;margin-top:10px">One review per person: posting again replaces your earlier one.</p>
 </div>
@@ -705,7 +705,7 @@ new ResizeObserver(() => drawMap()).observe($('f4'));
 </script>
 <script>
 (() => {
-const $ = id => document.getElementById(id), MAX = 200;
+const $ = id => document.getElementById(id), MAX = 300;
 // Off Claude (GitHub Pages, a local file) there is no review storage: point to the Claude-hosted page instead.
 const onClaude = typeof window.claude !== 'undefined' && typeof window.claude.use === 'function';
 const away = !onClaude && (/\.github\.io$/.test(location.hostname) || location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
