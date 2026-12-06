@@ -104,6 +104,7 @@ body.basic .adv{display:none!important}
 .rv-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute)}
 .rv-foot button{min-height:32px;font-size:13px;padding:0 10px}
 .rv-empty{color:var(--mute);padding:20px 0}
+.rv-teamok{font-size:12px;min-height:1.2em;color:var(--mute)}.rv-teamok.bad{color:#d62828}
 .rv-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;max-width:900px}
 .rv-form label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 .rv-form input,.rv-form textarea{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);width:100%}
@@ -196,7 +197,7 @@ body.basic .adv{display:none!important}
 <h2 style="font-size:18px">Leave a review</h2>
 <form class="rv-form" id="rvForm" novalidate>
   <label>Your name <span>(required)</span><input id="rvName" maxlength="40" required autocomplete="name"></label>
-  <label>Team number <span>(optional, leave empty to stay anonymous)</span><input id="rvTeam" inputmode="numeric" maxlength="6" placeholder="e.g. 12345"></label>
+  <label>Team number <span>(optional, checked on FTCScout; leave empty to stay anonymous)</span><input id="rvTeam" inputmode="numeric" maxlength="6" placeholder="e.g. 12345"><small id="rvTeamOk" class="rv-teamok" aria-live="polite"></small></label>
   <label class="rv-full">Review<textarea id="rvText" maxlength="300" required></textarea></label>
   <div class="rv-row rv-full"><button class="pri" type="submit" id="rvSend">Post review</button><span id="rvCount">0 / 300</span><span id="rvMsg" role="status"></span></div>
 </form>
@@ -969,7 +970,23 @@ const send = $('rvSend');
 const say = (t, bad) => { msg.textContent = t; msg.style.color = bad ? '#d62828' : ''; };
 const upd = () => { $('rvCount').textContent = `${textI.value.length} / ${MAX}`; };
 textI.addEventListener('input', upd);
-teamI.addEventListener('input', () => { teamI.value = teamI.value.replace(/\D/g, ''); });
+teamI.addEventListener('input', () => { teamI.value = teamI.value.replace(/\D/g, ''); $('rvTeamOk').textContent = ''; });
+// team numbers are checked against FTCScout (https://ftcscout.org/api); a number it doesn't know, or can't confirm, can only post anonymously
+const teamCache = new Map();
+async function checkTeam(num) {
+  if (teamCache.has(num)) return teamCache.get(num);
+  let r;
+  try { const res = await fetch(`https://api.ftcscout.org/rest/v1/teams/${num}`, { cache: 'no-store' });
+    if (res.ok) { const d = await res.json(); r = d && +d.number === +num ? { ok: true, name: String(d.name || '') } : { ok: false, why: 'missing' }; }
+    else r = { ok: false, why: res.status === 404 ? 'missing' : 'error' };
+  } catch (e) { r = { ok: false, why: 'error' }; }
+  if (r.ok || r.why === 'missing') teamCache.set(num, r);   // don't cache network errors
+  return r; }
+const teamMsg = (num, r) => r.ok ? `Team ${num}${r.name ? ': ' + r.name : ''} \u2713` : r.why === 'missing' ? `FTCScout has no team ${num}. Fix the number or leave it empty to post anonymously.` : `Couldn't check team ${num} on FTCScout. Try again, or leave it empty to post anonymously.`;
+async function showTeam() { const num = teamI.value.trim(), o = $('rvTeamOk'); if (!num) { o.textContent = ''; return; }
+  o.className = 'rv-teamok'; o.textContent = 'Checking\u2026'; const r = await checkTeam(num);
+  if (teamI.value.trim() !== num) return; o.textContent = teamMsg(num, r); o.className = 'rv-teamok' + (r.ok ? '' : ' bad'); }
+teamI.addEventListener('change', showTeam);
 $('rvPrev').addEventListener('click', () => track.scrollBy({ left: -track.clientWidth * 0.9 }));
 $('rvNext').addEventListener('click', () => track.scrollBy({ left: track.clientWidth * 0.9 }));
 track.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') $('rvPrev').click(); if (e.key === 'ArrowRight') $('rvNext').click(); });
@@ -1006,7 +1023,10 @@ form.addEventListener('submit', async e => {
   if (!text) { say('Please write a review.', true); textI.focus(); return; }
   if (text.length > MAX) { say(`Keep it to ${MAX} characters.`, true); return; }
   if (!WKEY) { say('Posting reviews is not switched on yet.', true); return; }
-  send.disabled = true; say('Posting\u2026');
+  send.disabled = true;
+  if (team) { say('Checking team number\u2026'); const r = await checkTeam(team);
+    if (!r.ok) { say(teamMsg(team, r), true); $('rvTeamOk').textContent = ''; send.disabled = false; teamI.focus(); return; } }
+  say('Posting\u2026');
   try {
     const all = await fetchAll();   // read the latest list, add this one, write it back
     all.unshift({ name: name.slice(0, 40), team: team.slice(0, 6), text, ts: Date.now() });
