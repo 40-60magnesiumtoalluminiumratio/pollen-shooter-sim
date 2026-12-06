@@ -197,9 +197,9 @@ body.basic .adv{display:none!important}
   <label>Your name <span>(required)</span><input id="rvName" maxlength="40" required autocomplete="name"></label>
   <label>Team number <span>(optional, leave empty to stay anonymous)</span><input id="rvTeam" inputmode="numeric" maxlength="6" placeholder="e.g. 12345"></label>
   <label class="rv-full">Review<textarea id="rvText" maxlength="300" required></textarea></label>
-  <div class="rv-row rv-full"><button class="pri" type="submit" id="rvSend">Post on GitHub</button><span id="rvCount">0 / 300</span><span id="rvMsg" role="status"></span></div>
+  <div class="rv-row rv-full"><button class="pri" type="submit" id="rvSend">Post review</button><span id="rvCount">0 / 300</span><span id="rvMsg" role="status"></span></div>
 </form>
-<p class="sub" style="font-size:13px;margin-top:10px">Posting opens GitHub with your review filled in: press <b>Create</b> there to publish it (a free GitHub account is needed). It shows up here within a few minutes.</p>
+<p class="sub" style="font-size:13px;margin-top:10px" id="rvNote">No account needed. Reviews are public.</p>
 </div>
 </aside>
 <div class="center">
@@ -942,12 +942,15 @@ new ResizeObserver(() => drawMap()).observe($('f4'));
 <script>
 (() => {
 const $ = id => document.getElementById(id), MAX = 300;
-const REPO = '40-60magnesiumtoalluminiumratio/pollen-shooter-sim';
+// reviews live in a public jsonbin.io bin as {"reviews":[{name,team,text,ts}]}; anyone can read it, the access key can only read and update bins
+const BIN = '6b1596d29ae09061bb9bc178', WKEY = '';
+const API = `https://api.jsonbin.io/v3/b/${BIN}`, KEEP = 300;
 const track = $('rvTrack'), form = $('rvForm'), nameI = $('rvName'), teamI = $('rvTeam'), textI = $('rvText'), msg = $('rvMsg');
-// The Claude-hosted copy cannot reach GitHub (its pages may not call other sites), so it points to the GitHub site instead.
+// The Claude-hosted copy may not call other sites, so it points to the GitHub site, where reviews are read and posted.
 function away(why) { $('rvLive').hidden = true; $('rvNav').style.display = 'none'; $('rvSub').textContent = 'What other teams think of the sim.';
   if (why) $('rvAwayMsg').textContent = why; $('rvAway').hidden = false; }
 if (typeof window.claude !== 'undefined') { away(); return; }
+const send = $('rvSend');
 const say = (t, bad) => { msg.textContent = t; msg.style.color = bad ? '#d62828' : ''; };
 const upd = () => { $('rvCount').textContent = `${textI.value.length} / ${MAX}`; };
 textI.addEventListener('input', upd);
@@ -956,9 +959,11 @@ $('rvPrev').addEventListener('click', () => track.scrollBy({ left: -track.client
 $('rvNext').addEventListener('click', () => track.scrollBy({ left: track.clientWidth * 0.9 }));
 track.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') $('rvPrev').click(); if (e.key === 'ArrowRight') $('rvNext').click(); });
 const fmt = ts => { try { return new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
-// issue forms render as "### Label\n\nvalue"; "_No response_" means empty
-function field(body, label) { const m = String(body || '').match(new RegExp('###\\s*' + label + '[^\\n]*\\n+([\\s\\S]*?)(?=\\n###\\s|$)', 'i'));
-  const v = m ? m[1].trim() : ''; return v === '_No response_' ? '' : v; }
+const clean = list => (Array.isArray(list) ? list : []).filter(r => r && typeof r === 'object' && typeof r.text === 'string' && r.text.trim())
+  .map(r => ({ name: String(r.name || '').slice(0, 40), team: String(r.team || '').replace(/\D/g, '').slice(0, 6), text: String(r.text).trim().slice(0, MAX), ts: +r.ts || 0 }))
+  .sort((a, b) => b.ts - a.ts);
+async function fetchAll() { const res = await fetch(`${API}/latest`, { headers: { 'X-Bin-Meta': 'false' }, cache: 'no-store' });
+  if (!res.ok) throw new Error(res.status === 429 ? 'rate' : 'http'); const d = await res.json(); return clean(d && d.reviews); }
 function render(rows, note) {
   track.replaceChildren();
   if (!rows.length) { const e = document.createElement('div'); e.className = 'rv-empty'; e.textContent = note || 'No reviews yet. Be the first!'; track.append(e); return; }
@@ -969,38 +974,29 @@ function render(rows, note) {
     const p = document.createElement('p'); p.textContent = r.text.length > MAX ? r.text.slice(0, MAX - 1) + '…' : r.text;
     const f = document.createElement('div'); f.className = 'rv-foot';
     const d = document.createElement('span'); d.textContent = fmt(r.ts); f.append(d);
-    if (/^https:\/\/github\.com\//.test(r.url)) { const a = document.createElement('a'); a.href = r.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'on GitHub'; a.style.color = 'inherit'; f.append(a); }
     c.append(who, team, p, f); track.append(c);
   }
 }
 async function load() {
-  let cached = null; try { cached = JSON.parse(sessionStorage.getItem('rvCache') || 'null'); } catch {}
-  if (cached && Date.now() - cached.t < 120000) { render(cached.rows); return; }
-  try {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/issues?state=open&per_page=100&sort=created&direction=desc`, { headers: { Accept: 'application/vnd.github+json' } });
-    if (!res.ok) throw new Error(res.status === 403 ? 'rate' : 'http');
-    const list = await res.json();
-    const rows = list.filter(i => !i.pull_request && ((i.labels || []).some(l => l.name === 'review') || /^review\b/i.test(i.title || '')))
-      .map(i => ({ name: field(i.body, 'Your name').slice(0, 40), team: field(i.body, 'Team number').replace(/\D/g, '').slice(0, 6), text: field(i.body, 'Review'), ts: i.created_at, url: i.html_url }))
-      .filter(r => r.text);
-    try { sessionStorage.setItem('rvCache', JSON.stringify({ t: Date.now(), rows })); } catch {}
-    render(rows);
-  } catch (e) {
-    render([], e.message === 'rate' ? 'GitHub is limiting requests right now. Reviews will load again in a little while.' : 'Reviews could not be loaded. Check your connection and reload.');
-  }
+  try { render(await fetchAll()); }
+  catch (e) { render([], e.message === 'rate' ? 'Too many requests right now. Reviews will load again in a little while.' : 'Reviews could not be loaded. Check your connection and reload.'); }
 }
-form.addEventListener('submit', e => {
+form.addEventListener('submit', async e => {
   e.preventDefault();
   const name = nameI.value.trim(), team = teamI.value.trim(), text = textI.value.trim();
   if (!name) { say('Please enter your name.', true); nameI.focus(); return; }
   if (!text) { say('Please write a review.', true); textI.focus(); return; }
   if (text.length > MAX) { say(`Keep it to ${MAX} characters.`, true); return; }
-  const q = new URLSearchParams({ template: 'review.yml', title: `Review: ${name}${team ? ' (team ' + team + ')' : ''}`, name, team, review: text });
-  const url = `https://github.com/${REPO}/issues/new?${q}`;
-  const w = window.open(url, '_blank');
-  if (w) w.opener = null; else location.href = url;
-  say('GitHub opened with your review filled in. Press Create there to publish it.');
-  try { sessionStorage.removeItem('rvCache'); } catch {}
+  if (!WKEY) { say('Posting reviews is not switched on yet.', true); return; }
+  send.disabled = true; say('Posting\u2026');
+  try {
+    const all = await fetchAll();   // read the latest list, add this one, write it back
+    all.unshift({ name: name.slice(0, 40), team: team.slice(0, 6), text, ts: Date.now() });
+    const res = await fetch(API, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Access-Key': WKEY }, body: JSON.stringify({ reviews: all.slice(0, KEEP) }) });
+    if (!res.ok) throw new Error('put');
+    textI.value = ''; upd(); say('Thanks! Your review is posted.'); render(clean(all));
+  } catch (err) { say('Could not post your review. Please try again in a minute.', true); }
+  finally { send.disabled = false; }
 });
 load();
 })();

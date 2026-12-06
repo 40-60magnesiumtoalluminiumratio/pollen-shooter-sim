@@ -8,7 +8,7 @@ It shoots either **pollen** (71 mm, yellow) or **nectar** (91 mm, red); pick one
 
 The **Basic / Advanced** switch above the parameters shows only the settings you design or choose (rpm, deflector, robot position, feed) or every setting, including measured ones like mass, air resistance, grip and motor constants. On wide screens the model notes sit on the left and the reviews on the right, both always in view.
 
-**Reviews** are GitHub issues with the `review` label, posted through `.github/ISSUE_TEMPLATE/review.yml` (name, optional team number, review). The site lists open review issues; close an issue to hide that review.
+**Reviews** are stored in a public jsonbin.io bin (`6b1596d29ae09061bb9bc178`) as `{"reviews": [{name, team, text, ts}]}`. Anyone can post without an account; edit the bin on jsonbin.io to remove a review.
 
 Shooter positions (the deflector pivot, the height above the tiles) are measured from the **hole centre**: the midpoint between the two wheel axles. Each ball leaves the wheels at its own exit point above that: 12 mm up for pollen, 41 mm up for nectar.
 
