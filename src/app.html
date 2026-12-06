@@ -65,6 +65,9 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 .center{container-type:inline-size;min-width:0}
 @container (max-width:900px){.stage,.lower{grid-template-columns:minmax(0,1fr)}#f1{aspect-ratio:auto;min-height:380px}}
 body.basic .adv{display:none!important}
+.side h3{font-size:15px;margin:18px 0 6px;font-weight:600}.side h3 span,.side dt span{font-size:11px;font-weight:500;color:var(--mute);border:1px solid var(--line);border-radius:3px;padding:0 4px;margin-left:4px;vertical-align:1px}
+.nt{font-size:13.5px;line-height:1.5;color:var(--mute);margin:0 0 8px}.side dl.nt dt{color:var(--ink);font-weight:600;margin-top:8px}.side dl.nt dd{margin:2px 0 0}
+.hintb{position:absolute;right:10px;bottom:10px;min-height:32px!important;font-size:13px!important;padding:0 10px!important;background:var(--bg);z-index:1}
 .btnl{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:4px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center}
 #cadFile:focus-visible+.btnl,.btnl:focus-within{outline:3px solid var(--yel)}
 .align{background:var(--plane);border-left:3px solid #5b2bd6;border-radius:4px;padding:12px 14px;margin:0 0 14px;font-size:14px}
@@ -114,22 +117,69 @@ body.basic .adv{display:none!important}
 </head>
 <body>
 <div class="layout">
-<aside class="side side-l" aria-label="How the model works">
-<h2>How the model works, and what's a guess</h2>
+<aside class="side side-l" aria-label="Settings guide">
+<h2>Settings guide</h2>
+<p class="nt">What each setting means and how to measure it on your own robot. The defaults are one team's robot, so replace them with your numbers. Settings marked <b>Advanced</b> only show in Advanced mode.</p>
+
+<h3>Measuring from the hole centre</h3>
+<p class="nt">Shooter positions are measured from the <b>hole centre</b>: the point midway between the two wheel axles. Each ball leaves the wheels a little above it, once the gap between the wheels has opened to the ball's size, so a bigger ball leaves higher. The cross-section marks the hole centre with a cross and each ball's exit with a dashed line.</p>
+
+<h3>Shooter</h3>
+<dl class="nt">
+<dt>Roller target speed</dt><dd>The wheel speed your code asks for. Read it from encoder telemetry: rpm = ticks per second ÷ ticks per revolution × 60.</dd>
+<dt>Second roller speed</dt><dd>The other wheel's speed as a % of the first. Equal speeds give no spin; a difference spins the ball.</dd>
+<dt>Grip efficiency <span>Advanced</span></dt><dd>Ball exit speed ÷ wheel surface speed: how well the wheels grip. Set it with <b>Calibrate grip efficiency</b>: shoot straight up with the deflector out of the way, film the ball against a tape measure and enter how high it rises.</dd>
+<dt>Roller ÷ motor speed ratio <span>Advanced</span></dt><dd>Your gearing between motor and wheel; count the teeth. 1 = direct drive.</dd>
+<dt>Exit tilt <span>Advanced</span></dt><dd>How far the launch leans from straight up. Check with slow-motion video, or a phone level on the shooter.</dd>
+<dt>Wheel diameter at rest <span>Advanced</span></dt><dd>Measure with calipers. In Align mode you can also drag the wheels' top or bottom edge.</dd>
+<dt>Wheel diameter growth <span>Advanced</span></dt><dd>Soft wheels stretch when spun fast. Film the wheel edge against a ruler at speed and compare it with the wheel at rest. Use 0 for hard wheels.</dd>
+<dt>Wheel centre distance <span>Advanced</span></dt><dd>Axle to axle, with calipers. It sets the gap between the wheels and so how much each ball is squeezed and where it leaves.</dd>
+</dl>
+
+<h3>Deflector</h3>
+<dl class="nt">
+<dt>Angle, length, pivot x and height</dt><dd>Measure the plate's angle from horizontal with a protractor or phone level, its length with a ruler, and its hinge position from the hole centre. Or drag the deflector in the cross-section: the pivot moves it, the end dot sets length and angle.</dd>
+<dt>Bounciness <span>Advanced</span></dt><dd>Drop a ball onto the deflector material from a height h, measure the bounce height b: bounciness = √(b ÷ h).</dd>
+<dt>Friction <span>Advanced</span></dt><dd>Tape a ball so it can't roll, pull it across the plate with a luggage scale: friction = pulling force ÷ ball weight.</dd>
+</dl>
+
+<h3>Pollen and nectar <span>Advanced</span></h3>
+<dl class="nt">
+<dt>Diameter and mass</dt><dd>Calipers and a kitchen scale. Pollen is about 71 mm, nectar about 91 mm and 41 g.</dd>
+<dt>Air resistance</dt><dd>Drag coefficient: 0.47 suits a smooth sphere; holes or dimples change it. To measure, drop a ball from 3–4 m, time the fall and raise the value until the sim's fall matches.</dd>
+<dt>Nectar grip, % of pollen grip</dt><dd>100% = the same grip as pollen. A bigger ball is squeezed harder, so it may grip differently: set ball 1 to nectar and run the grip calibration.</dd>
+<dt>Bounciness off the hive</dt><dd>The same drop test as the deflector, on the hive's material.</dd>
+</dl>
+
+<h3>Robot position</h3>
+<dl class="nt">
+<dt>Distance, exit → aim point</dt><dd>Along the floor from the shooter exit to the point your code aims at. Use the same distance your TeleOp uses.</dd>
+<dt>Aim point from hive centre</dt><dd>Where that aim point sits relative to the hive centre.</dd>
+<dt>Hole centre height above tiles</dt><dd>Tape measure from the tiles up to the midpoint of the wheel axles.</dd>
+<dt>Raised cell faces the robot</dt><dd>Untick when the hive is tipped away from you.</dd>
+</dl>
+
+<h3>Motors and feed</h3>
+<dl class="nt">
+<dt>Ready tolerance, gate delay, balls loaded</dt><dd>Copy them from your TeleOp: how close to target speed both wheels must be before feeding, how long after opening the gate the intake starts, and how many balls you shoot.</dd>
+<dt>Inertia, free speed, stall torque, friction <span>Advanced</span></dt><dd>Free speed and stall torque come from the motor's spec sheet, adjusted for your gearbox. Inertia and friction need a spin-up and coast-down test; the <code>ShooterIdent</code> OpMode in this project's GitHub repo measures all four on any FTC robot.</dd>
+<dt>Battery voltage <span>Advanced</span></dt><dd>Read the hub's voltage while shooting. Near top speed a tired battery can't hold the target rpm.</dd>
+<dt>Burst load factor <span>Advanced</span></dt><dd>How much energy each ball takes out of the wheels, from <code>ShooterIdent</code>'s burst test. Use 0 to estimate it from grip.</dd>
+<dt>Velocity loop gains <span>Advanced</span></dt><dd>How hard the speed controller corrects. Higher recovers faster between shots but can overshoot.</dd>
+<dt>Transfer speed <span>Advanced</span></dt><dd>Film a ball going through your transfer and divide its length by the time.</dd>
+</dl>
+
+<h3>How the model works</h3>
 <ul class="notes">
-<li>Exit speed = grip efficiency × average wheel surface speed. The 30A wheels grow when spun: the sim adds the measured growth (5 mm in diameter at 4500 rpm) scaled with rpm², so the rim speed rises a little faster than the rpm. A speed difference between the rollers adds spin; equal speeds give none.</li>
-<li>The ball is treated as a hollow 25 g shell (a solid polyethylene ball this size would weigh about 180 g). Quadratic air drag acts in flight, with its own drag coefficient for pollen and for nectar; light balls slow down a lot. Lift from spin (Magnus) is not modelled.</li>
-<li>Deflector and hive contacts use restitution plus Coulomb friction, so a glancing hit spins the ball up.</li>
-<li>Each wheel has its own DC motor model under a feedforward + P + I velocity loop, like your RUN_USING_ENCODER setup. The defaults are your robot's measured values from the <code>ShooterIdent</code> OpMode, averaged over both wheels: inertia 575 g·cm² per side, free speed 5914 rpm, stall torque 0.189 N·m, friction 0.0245 N·m and burst load factor 0.26. <code>shootermotor1</code> has about 70% more friction than <code>shootermotor2</code> (0.031 against 0.018 N·m). Battery voltage matters a lot near top speed: with friction, 11.5 V can only just hold 4900 rpm. Energy each ball removes from the wheels is the measured burst load factor × ball mass × wheel surface speed², from the OpMode's burst test. Until you measure it, the sim estimates it as ball kinetic energy ÷ grip efficiency (about 0.5 × grip).</li>
-<li>Feed follows your TeleOp: wait for both rollers inside tolerance, open the gate, start the intake after the gate delay, and keep pushing balls through.</li>
-<li>The hive comes from the official field STEP: pivot 111.65 cm above the tiles at the hive centre, beam tilted 30°, each cell a pentagon-section tube 52 cm wide and 37.5 cm tall running 0.24–0.54 m out along the beam, closed at the inner end and open at the outer end. The raised cell's mouth faces outward and 30° up, centred 151 cm high and 40 cm from the hive centre.</li>
-<li>The side view is a slice through the middle of the cell. Near the cell's sides the roof is lower (about 20 cm above the floor instead of 37.5 cm), so a shot that only just clears the roof here would hit it off-centre. The A-frame legs, at the ends of the cell, are drawn but don't collide. The hive base keeps robots at least 49.5 cm from the hive centre.</li>
-<li>The shooter comes from your shooter STEP. The wheel centres are 141 mm apart. At rest that leaves a 69 mm gap for a 71 mm ball (about 1 mm of squeeze per side), but with the wheels grown 5 mm at 4500 rpm the gap closes to about 64 mm (about 3.5 mm per side). Grip defaults to 0.32, back-calculated from the robot scoring at 4900 rpm from its 95 cm orbit around the Y55 aim point (138 cm from the hive centre). That's well below what the squeeze alone suggests, so measure it. When the wheels slow in a burst they also shrink and grip less. Measure grip to be sure.</li>
-<li>All shooter positions are measured from the <b>hole centre</b>: the midpoint between the two wheel axles, on the turret's axis. Each ball then leaves the wheels at its own exit point above that, where the gap between the wheels has opened to the ball's size. With wheel centres 141 mm apart, a 71 mm pollen leaves 12 mm above the hole centre and a 91 mm nectar 41 mm above it. The deflector stays put when you switch balls, so the nectar meets it sooner.</li>
-<li>The deflector is a 104 mm plate set at 76° (the angle you're running). Its hinge is 55 mm behind and 79 mm above the hole centre (67 mm above where pollen leaves; the CAD's 62 mm behind would miss the ball at 76°), which matches the robot. The hole centre is 20.8 cm above the tiles, from the 22 cm pollen exit height measured on the robot.</li>
-<li>Nectar is drawn red. It is 91 mm across, so it gets squeezed about 11 mm per side between wheels that leave a 69 mm gap at rest. It weighs 41 g. Its grip is set as a percentage of pollen's grip (100% = the same) and is still a guess: calibrate it with ball 1 set to nectar.</li>
-<li>The storage, gate, star wheel, transfer path, turret ring and frame in the cross-section are only for the animation: move them onto your own CAD with Align to CAD. The wheels' height is their diameter and the deflector is the real one, so dragging those changes the physics. Ball-to-ball collisions are ignored.</li>
+<li>Exit speed = grip efficiency × average wheel surface speed. A speed difference between the wheels adds spin.</li>
+<li>In flight the ball feels gravity and air drag. Lift from spin (Magnus) is not modelled.</li>
+<li>The deflector and hive bounce the ball with the bounciness and friction above, so a glancing hit spins it.</li>
+<li>Each wheel has its own motor model under a speed controller. Each ball takes energy out of the wheels; the graph shows the rpm dip and recovery.</li>
+<li>The feed waits for both wheels to reach speed, opens the gate, then starts the intake.</li>
+<li>The hive comes from the official BIOBUZZ field CAD. The side view is a slice through the middle of the cell; near the cell's sides its roof is lower.</li>
+<li>Storage, gate, star wheel, transfer, turret ring and frame are only for the animation. Ball-to-ball collisions are ignored.</li>
 </ul>
+<p class="nt"><b>Guesses until you measure them:</b> grip, bounciness, friction, air resistance and wheel growth. They change the result the most, so measure them first.</p>
 </aside>
 <aside class="side side-r" id="reviews" aria-label="Reviews">
 <div class="rv-head">
@@ -160,7 +210,7 @@ body.basic .adv{display:none!important}
 
 <main class="band" style="padding-top:0"><div class="wrap">
 <section class="stage">
-  <div class="fig" id="f1"><canvas id="c1" aria-label="Shooter cross-section"></canvas><span class="cap" id="cap1">Shooter cross-section · upload your CAD to trace over it</span></div>
+  <div class="fig" id="f1"><canvas id="c1" aria-label="Shooter cross-section"></canvas><button class="hintb" id="bHint" type="button">What can I drag?</button><span class="cap" id="cap1">Shooter cross-section · upload your CAD to trace over it</span></div>
   <div class="fig" id="f2"><canvas id="c2" aria-label="Field side view"></canvas><span class="cap">Field side view (hive from the official CAD) · dashed = predicted path at target rpm (one per ball type loaded)</span></div>
 </section>
 <div class="bar">
@@ -442,8 +492,13 @@ function drawShooter() {
   const k = k1 = cam(w, h, -0.125, 0.235, -0.165, top, 14), X = k.X, Y = k.Y, s = k.s;
   const im = cadPos();
   if ($('ov').checked && CAD && im) { g.globalAlpha = im.o; g.drawImage(CAD, X(im.x), Y(im.y), CAD.naturalWidth * im.mpp * s, CAD.naturalHeight * im.mpp * s); g.globalAlpha = 1; }
-  else if (!CAD) { g.font = '13px "Hanken Grotesk",sans-serif'; g.fillStyle = C.mute; g.textAlign = 'left'; g.fillText('Upload a CAD image to trace your shooter over it', 12, h - 14); }
+  else if (!CAD) { g.font = '13px "Hanken Grotesk",sans-serif'; g.fillStyle = C.mute; g.textAlign = 'left'; g.fillText('Upload a CAD image to trace your shooter over it', 12, 44); }
   const sel = n => aligning && hov === n;   // highlight the part under the pointer in Align mode
+  // 'what can I drag' demo: a ghost cursor grabs the deflector end (or, in Align mode, the star wheel) and wiggles it
+  let dAng = 0, dStar = [0, 0], dT = -1;
+  if (demo) { dT = (performance.now() - demo.t0) / 1000; if (dT > 3.6) { demo = null; dT = -1; }
+    else { const ph = (dT - 1.15) / 1.6, wig = ph > 0 && ph < 1 ? Math.sin(ph * Math.PI * 2) * (1 - 0.35 * ph) : 0;
+      if (demo.kind === 'align') dStar = [0.028 * wig, 0.014 * wig]; else dAng = 14 * wig * Math.PI / 180; } }
   { const [dx, dy] = lay('frame'); g.lineWidth = sel('frame') ? 2.5 : 1; g.strokeStyle = sel('frame') ? '#5b2bd6' : C.line; g.strokeRect(X(-0.097 + dx), Y(0.048 + dy), 0.308 * s, 0.195 * s); }
   // turret ring + gear (the ball rises up its centre)
   { const [dx, dy] = lay('ring'); g.fillStyle = sel('ring') ? 'rgba(91,43,214,.35)' : C.conc; g.fillRect(X(-0.0725 + dx), Y(0.0568 + dy), 0.145 * s, 0.0253 * s); g.clearRect(X(-0.04 + dx), Y(0.0568 + dy), 0.08 * s, 0.0253 * s);
@@ -454,7 +509,7 @@ function drawShooter() {
     label(g, 'transfer', X(-0.02), Y(-0.15 + Math.min(0, dy)), 'right');
     const gx = 0.047 + dx, gy = -0.072 + dy, ga = -Math.PI / 2 + gate * 1.2; g.strokeStyle = C.ink; g.lineWidth = 3; g.beginPath();
     g.moveTo(X(gx), Y(gy)); g.lineTo(X(gx + Math.cos(ga) * 0.06), Y(gy + Math.sin(ga) * 0.06)); g.stroke(); label(g, gate > 0.5 ? 'gate open' : 'gate', X(gx), Y(gy + 0.01), 'center'); }
-  { const [dx, dy] = lay('star'), cx = 0.060 + dx, cy = -0.037 + dy, rr = 0.0175, th = intake ? simT * 25 : 0; g.strokeStyle = sel('star') ? '#5b2bd6' : '#4f7cac'; g.lineWidth = 2; g.beginPath(); g.arc(X(cx), Y(cy), rr * s, 0, 7); g.stroke();
+  { const [dx, dy] = lay('star'), cx = 0.060 + dx + dStar[0], cy = -0.037 + dy + dStar[1], rr = 0.0175, th = intake ? simT * 25 : 0; g.strokeStyle = sel('star') ? '#5b2bd6' : '#4f7cac'; g.lineWidth = 2; g.beginPath(); g.arc(X(cx), Y(cy), rr * s, 0, 7); g.stroke();
     for (let q = 0; q < 6; q++) { const a = th + q * Math.PI / 3; g.beginPath(); g.moveTo(X(cx), Y(cy)); g.lineTo(X(cx + Math.cos(a) * rr), Y(cy + Math.sin(a) * rr)); g.stroke(); } }
   // wheels (red): seen edge-on either side of the ball, centred on the hole; height = wheel diameter; stripes move at surface speed
   { const R = P.rollerD / 2000, yt = -DR + R, yb = -DR - R;
@@ -470,7 +525,7 @@ function drawShooter() {
   g.lineWidth = 2; for (const t of traces.slice(-3)) { g.strokeStyle = RC[t.res]; g.globalAlpha = 0.6; polyline(g, t.path, ey, X, Y); } g.globalAlpha = 1;
   for (const b of flying) { g.strokeStyle = C.ink; g.globalAlpha = 0.5; polyline(g, b.path, ey, X, Y); g.globalAlpha = 1; }
   // deflector (purple)
-  const A = Wd.def.A, B = Wd.def.B; g.lineCap = 'round'; g.strokeStyle = '#5b2bd6'; g.lineWidth = Math.max(6, 0.008 * s);
+  const A = Wd.def.A, B0 = Wd.def.B, B = dAng ? [A[0] + (B0[0] - A[0]) * Math.cos(dAng) - (B0[1] - A[1]) * Math.sin(dAng), A[1] + (B0[0] - A[0]) * Math.sin(dAng) + (B0[1] - A[1]) * Math.cos(dAng)] : B0; g.lineCap = 'round'; g.strokeStyle = '#5b2bd6'; g.lineWidth = Math.max(6, 0.008 * s);
   g.beginPath(); g.moveTo(X(A[0]), Y(A[1] - ey)); g.lineTo(X(B[0]), Y(B[1] - ey)); g.stroke(); g.lineCap = 'butt';
   g.fillStyle = C.bg; g.strokeStyle = '#5b2bd6'; g.lineWidth = 2; g.beginPath(); g.arc(X(A[0]), Y(A[1] - ey), 6, 0, 7); g.fill(); g.stroke();
   g.beginPath(); g.arc(X(B[0]), Y(B[1] - ey), 7, 0, 7); g.fillStyle = '#5b2bd6'; g.fill();
@@ -478,6 +533,18 @@ function drawShooter() {
   for (const q of queue) { const p = posAt(q.s), k = kindOf(q); ball(g, X(p[0]), Y(p[1]), Wk[k].r * s, k); }
   for (const q of inRoll) { const p = posAt(q.s); ball(g, X(p[0]), Y(p[1]), Wk[q.kind].r * s, q.kind); }
   for (const b of flying) ball(g, X(b.x), Y(b.y - ey), Wk[b.kind].r * s, b.kind);
+  if (dT >= 0) { const al = Math.min(1, dT / 0.25, (3.6 - dT) / 0.4), ez = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+    const tgt = demo.kind === 'align' ? (() => { const [dx, dy] = lay('star'); return [X(0.060 + dx + dStar[0]), Y(-0.037 + dy + dStar[1])]; })() : [X(B[0]), Y(B[1] - ey)];
+    const u = ez(dT / 0.95), cx = w - 34 + (tgt[0] - (w - 34)) * u, cy = h - 60 + (tgt[1] - (h - 60)) * u, down = dT > 1 && dT < 2.85;
+    g.save(); g.globalAlpha = Math.max(0, al);
+    if (down) { g.strokeStyle = '#5b2bd6'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, 13 + 3 * Math.sin(dT * 9), 0, 7); g.stroke(); }
+    g.translate(cx, cy); g.scale(down ? 1.05 : 1.2, down ? 1.05 : 1.2); g.beginPath();
+    [[0, 0], [0, 17], [4.5, 13], [7.5, 20], [10.5, 18.8], [7.6, 12], [13, 12]].forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath();
+    g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#111'; g.lineWidth = 1.4; g.stroke(); g.restore();
+    const tip = demo.kind === 'align' ? 'Drag parts onto your CAD' : 'Drag the deflector: pivot, end or body';
+    g.save(); g.globalAlpha = Math.max(0, al); g.font = '600 13px "Hanken Grotesk",sans-serif'; const tw = g.measureText(tip).width + 16;
+    const bx = Math.max(6, Math.min(w - tw - 6, cx + 20)), by = Math.max(6, Math.min(h - 34, cy + 22));
+    g.fillStyle = '#5b2bd6'; g.fillRect(bx, by, tw, 26); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(tip, bx + 8, by + 17); g.restore(); }
   if (seq.mode === 'wait') {   // say what the feed is waiting for
     const a = Math.round(rpmOf(rl.L)), b2 = Math.round(rpmOf(rl.R)), stuck = seq.t > 2.5;
     const msg = stuck ? `Can't reach ${P.rpm} ± ${P.tol} rpm (at ${a} / ${b2}): lower rpm or raise battery V`
@@ -488,7 +555,11 @@ function drawShooter() {
   }
 }
 // ---------- dragging: the deflector always; in Align mode every part, and the CAD image
-let drag = null, aligning = false, hov = null;
+let drag = null, aligning = false, hov = null, demo = null;
+function playDemo() { demo = { kind: aligning ? 'align' : 'def', t0: performance.now() }; }
+$('bHint').addEventListener('click', playDemo);
+function firstTime(key) { try { if (localStorage.getItem(key)) return false; localStorage.setItem(key, '1'); } catch (e) {} return true; }
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches && firstTime('deflectorSimHint1')) setTimeout(playDemo, 1600);
 const cv = $('c1');
 function lp(e) { const rc = cv.getBoundingClientRect(); return [e.clientX - rc.left, e.clientY - rc.top]; }
 function nearSeg(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(px - ax - t * dx, py - ay - t * dy); }
@@ -511,7 +582,7 @@ function hit(px, py) {
   return CAD && cadPos() ? 'image' : null;
 }
 const clampOff = v => Math.max(-0.3, Math.min(0.3, v));
-cv.addEventListener('pointerdown', e => { const [x, y] = lp(e), what = hit(x, y); if (!what) return;
+cv.addEventListener('pointerdown', e => { demo = null; const [x, y] = lp(e), what = hit(x, y); if (!what) return;
   const lx = k1.ix(x), ly = k1.iy(y), im = cadPos();
   drag = { what, lx, ly, off: ['frame', 'ring', 'storage', 'star'].includes(what) ? [...lay(what)] : null, im: im ? { ...im } : null };
   cv.setPointerCapture(e.pointerId); e.preventDefault(); });
@@ -567,7 +638,8 @@ $('imgW').addEventListener('input', e => { if (!CAD || !cadP) return; const im =
 $('imgO').addEventListener('input', e => { if (cadP) setCad({ o: +e.target.value }); });
 $('bLayReset').addEventListener('click', () => { P.lay = {}; buildPath(); saveP(); cadMsg('Parts moved back to their default places.'); });
 function setAlign(on) { aligning = on; $('bAlign').setAttribute('aria-pressed', on); $('bAlign').textContent = on ? 'Done aligning' : 'Align to CAD';
-  $('alignBar').hidden = !on; $('f1').classList.toggle('aligning', on); hov = null; }
+  $('alignBar').hidden = !on; $('f1').classList.toggle('aligning', on); hov = null;
+  if (on && !matchMedia('(prefers-reduced-motion: reduce)').matches && firstTime('deflectorSimHint2')) setTimeout(playDemo, 300); }
 $('bAlign').addEventListener('click', () => setAlign(!aligning));
 try { const u = localStorage.getItem(CK); if (u) useImage(u, JSON.parse(localStorage.getItem(CP) || 'null')); } catch (e) {}
 syncCadUI();
