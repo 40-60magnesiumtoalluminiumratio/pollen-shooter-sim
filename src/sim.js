@@ -1,20 +1,26 @@
 // ===== physics core (meters, seconds, kg, rad). World: x toward hive, y up, tiles at y=0.
-// Shooter-local origin = centre of the ball as it leaves the roller nip.
+// Shooter geometry is measured from the hole centre: the midpoint between the two wheel axles, on the turret axis.
+// Each ball leaves the wheels a little above that, at its own exit point (higher for a bigger ball).
 const G = 9.81, RHO = 1.2;
 const DEFAULTS = {
-  rpm: 4900, eta: 0.32, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72, growth: 5,
-  defAngle: 76, defLen: 104, defPx: -55, defPy: 67, eDef: 0.55, muDef: 0.35,
-  ballD: 71, ballM: 25, Cd: 0.47, magnus: 1, eHive: 0.45,
-  dist: 95, aimOff: 43.2, exitH: 22, side: 1,
+  rpm: 4900, eta: 0.32, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72, growth: 5, wheelC: 141,
+  defAngle: 76, defLen: 104, defPx: -55, defPy: 79, eDef: 0.55, muDef: 0.35,
+  ball: 'pollen', ballD: 71, ballM: 25, nectD: 91, nectM: 41, nectEta: 0.32, Cd: 0.47, magnus: 1, eHive: 0.45,
+  dist: 95, aimOff: 43.2, exitH: 20.8, side: 1,
   J: 575, motFree: 5914, motStall: 0.189, motFric: 0.0245, vbat: 12, drainK: 0.26, kP: 12, kI: 20, tol: 30, gateDelay: 0.3, vT: 1.0, nBalls: 4,
 };
 
 function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
 
+// the ball being shot: pollen (71 mm, yellow) or nectar (91 mm, red); each has its own size, mass and grip
+function ballOf(p) { return p.ball === 'nectar' ? { kind: 'nectar', D: p.nectD, M: p.nectM, eta: p.nectEta } : { kind: 'pollen', D: p.ballD, M: p.ballM, eta: p.eta }; }
+// how far above the hole centre a ball of diameter D (mm) loses contact with the wheels (m): where axle-to-ball-centre = wheel radius + ball radius
+function exitRise(p, D) { const R = p.rollerD / 2 + D / 2, h = (p.wheelC || 141) / 2; return Math.sqrt(Math.max(0, R * R - h * h)) / 1000; }
+
 function makeWorld(p) {
-  const r = p.ballD / 2000, m = p.ballM / 1000;
-  const w = { p, r, m, I: (2 / 3) * m * r * r, k: 0.5 * RHO * p.Cd * Math.PI * r * r / m, exitY: p.exitH / 100, segs: [] };
-  const a = p.defAngle * Math.PI / 180, A = [p.defPx / 1000, w.exitY + p.defPy / 1000];
+  const bo = ballOf(p), r = bo.D / 2000, m = bo.M / 1000, holeY = p.exitH / 100;
+  const w = { p, r, m, eta: bo.eta, kind: bo.kind, I: (2 / 3) * m * r * r, k: 0.5 * RHO * p.Cd * Math.PI * r * r / m, holeY, exitY: holeY + exitRise(p, bo.D), segs: [] };
+  const a = p.defAngle * Math.PI / 180, A = [p.defPx / 1000, holeY + p.defPy / 1000];
   const B = [A[0] + Math.cos(a) * p.defLen / 1000, A[1] + Math.sin(a) * p.defLen / 1000];
   w.def = { A, B };
   w.segs.push({ a: A, b: B, e: p.eDef, mu: p.muDef, tag: 'def' });
@@ -47,8 +53,8 @@ function surf(rpm, p) { return rpm * 2 * Math.PI / 60 * wheelD(rpm, p) / 2000; }
 // ball state leaving the nip; rpmL/rpmR = roller speeds at that instant
 function launch(w, rpmL, rpmR) {
   const p = w.p, vL = surf(rpmL, p), vR = surf(rpmR, p);
-  const v0 = p.eta * (vL + vR) / 2, tl = p.exitTilt * Math.PI / 180;
-  return { x: 0, y: w.exitY, vx: -v0 * Math.sin(tl), vy: v0 * Math.cos(tl), om: p.eta * (vR - vL) / (p.ballD / 1000),
+  const v0 = w.eta * (vL + vR) / 2, tl = p.exitTilt * Math.PI / 180;
+  return { x: 0, y: w.exitY, vx: -v0 * Math.sin(tl), vy: v0 * Math.cos(tl), om: w.eta * (vR - vL) / (2 * w.r),
     t: 0, v0, apex: w.exitY, hits: {}, inT: 0, entered: false, out: false, done: false, cross: null, entryAng: null, after: null };
 }
 
@@ -132,10 +138,10 @@ function rollerStep(rl, p, dt, on) {
 // energy pulled out of the rollers by one ball (slip losses scale with 1/eta)
 // drainK > 0: measured burst load factor from ShooterIdent, energy per ball (both wheels) = drainK · m · surface speed²
 function rollerDrain(rl, p, v0, om) {
-  const m = p.ballM / 1000, r = p.ballD / 2000, vs = v0 / p.eta, J = p.J * 1e-7;
-  const E = p.drainK > 0 ? p.drainK * m * vs * vs : (0.5 * m * v0 * v0 + 0.5 * (2 / 3) * m * r * r * om * om) / p.eta;
+  const bo = ballOf(p), m = bo.M / 1000, r = bo.D / 2000, vs = v0 / bo.eta, J = p.J * 1e-7;
+  const E = p.drainK > 0 ? p.drainK * m * vs * vs : (0.5 * m * v0 * v0 + 0.5 * (2 / 3) * m * r * r * om * om) / bo.eta;
   for (const k of ['L', 'R']) rl[k] = Math.sqrt(Math.max(0, rl[k] * rl[k] - E / J));
 }
 const rpmOf = w => w * 30 / Math.PI;
 
-if (typeof module !== 'undefined') module.exports = { DEFAULTS, makeWorld, launch, step, simulate, rollerStep, rollerDrain, rpmOf, surf, wheelD };
+if (typeof module !== 'undefined') module.exports = { DEFAULTS, ballOf, exitRise, makeWorld, launch, step, simulate, rollerStep, rollerDrain, rpmOf, surf, wheelD };

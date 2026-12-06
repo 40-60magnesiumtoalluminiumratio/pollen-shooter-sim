@@ -88,7 +88,7 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 <body>
 <header class="band top"><div class="wrap">
 <h1>Pollen shooter simulator</h1>
-<p class="sub">Two opposing 72 mm 30A wheels fire 71 mm, 25 g pollen straight up into the deflector, which turns it toward the upward hive cell. Drag the purple deflector on the cross-section to move or re-angle it.</p>
+<p class="sub">Welcome to Deflector Sim! This is a parametric simulator for debugging and designing your deflector shooter!</p>
 </div></header>
 
 <main class="band" style="padding-top:0"><div class="wrap">
@@ -105,6 +105,10 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
     <input type="radio" name="spd" id="s1" value="1" checked><label for="s1">1×</label>
     <input type="radio" name="spd" id="s2" value="0.25"><label for="s2">¼×</label>
     <input type="radio" name="spd" id="s3" value="0.05"><label for="s3">slow-mo</label>
+  </span>
+  <span class="seg" role="radiogroup" aria-label="Ball">
+    <input type="radio" name="ballk" id="bk1" value="pollen"><label for="bk1">Pollen</label>
+    <input type="radio" name="ballk" id="bk2" value="nectar"><label for="bk2">Nectar</label>
   </span>
   <button id="bClr">Clear traces</button>
   <label class="chk"><input type="checkbox" id="ov" checked>CAD overlay</label>
@@ -125,7 +129,7 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
   <div class="fig" id="f3"><canvas id="c3"></canvas></div>
   <div class="legend"><span><i style="background:var(--ink)"></i>roller 1</span><span><i style="background:#9a9a95"></i>roller 2</span><span><i style="background:rgba(255,230,0,.45)"></i>ready band (± tolerance)</span><span><i style="background:#d62828"></i>ball leaves rollers</span></div>
   <h2 style="margin-top:28px">Calibrate grip efficiency</h2>
-  <p class="sub">Swing the deflector out of the way, shoot straight up at a known rpm and film the ball against a tape measure. Enter how high the ball's centre rises above the roller exit.</p>
+  <p class="sub">Swing the deflector out of the way, shoot straight up at a known rpm and film the ball against a tape measure. Enter how high the ball's centre rises above the roller exit. It calibrates whichever ball (pollen or nectar) is selected.</p>
   <div class="cal">
     <label>Roller rpm<input type="number" id="calR" value="2000"></label>
     <label>Measured rise (cm)<input type="number" id="calH" value="90"></label>
@@ -140,7 +144,7 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
     <label class="chk">Across
       <select id="mx" style="width:auto;text-align:left">
         <option value="dist">Distance to aim point</option><option value="defAngle">Deflector angle</option>
-        <option value="exitH">Exit height</option>
+        <option value="exitH">Hole centre height</option>
       </select></label>
     <button class="pri" id="bMap">Run map</button>
   </div>
@@ -162,7 +166,9 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 <li>The hive comes from the official field STEP: pivot 111.65 cm above the tiles at the hive centre, beam tilted 30°, each cell a pentagon-section tube 52 cm wide and 37.5 cm tall running 0.24–0.54 m out along the beam, closed at the inner end and open at the outer end. The raised cell's mouth faces outward and 30° up, centred 151 cm high and 40 cm from the hive centre.</li>
 <li>The side view is a slice through the middle of the cell. Near the cell's sides the roof is lower (about 20 cm above the floor instead of 37.5 cm), so a shot that only just clears the roof here would hit it off-centre. The A-frame legs, at the ends of the cell, are drawn but don't collide. The hive base keeps robots at least 49.5 cm from the hive centre.</li>
 <li>The shooter comes from your shooter STEP. The wheel centres are 141 mm apart. At rest that leaves a 69 mm gap for a 71 mm ball (about 1 mm of squeeze per side), but with the wheels grown 5 mm at 4500 rpm the gap closes to about 64 mm (about 3.5 mm per side). Grip defaults to 0.32, back-calculated from the robot scoring at 4900 rpm from its 95 cm orbit around the Y55 aim point (138 cm from the hive centre). That's well below what the squeeze alone suggests, so measure it. When the wheels slow in a burst they also shrink and grip less. Measure grip to be sure.</li>
-<li>The deflector is a 104 mm plate set at 76° (the angle you're running). The sim puts its hinge 55 mm behind and 67 mm above the exit point (the CAD's 62 mm would miss the ball at 76°), which matches the robot. The exit point is where the ball leaves the wheels, 12 mm above the wheel axles, on the turret's axis. Exit height above the tiles is 22 cm, measured on the robot.</li>
+<li>All shooter positions are measured from the <b>hole centre</b>: the midpoint between the two wheel axles, on the turret's axis. Each ball then leaves the wheels at its own exit point above that, where the gap between the wheels has opened to the ball's size. With wheel centres 141 mm apart, a 71 mm pollen leaves 12 mm above the hole centre and a 91 mm nectar 41 mm above it. The deflector stays put when you switch balls, so the nectar meets it sooner.</li>
+<li>The deflector is a 104 mm plate set at 76° (the angle you're running). Its hinge is 55 mm behind and 79 mm above the hole centre (67 mm above where pollen leaves; the CAD's 62 mm behind would miss the ball at 76°), which matches the robot. The hole centre is 20.8 cm above the tiles, from the 22 cm pollen exit height measured on the robot.</li>
+<li>Nectar is drawn red. It is 91 mm across, so it gets squeezed about 11 mm per side between wheels that leave a 69 mm gap at rest. Its mass (41 g, scaled from pollen by surface area) and grip efficiency (same as pollen) are guesses: weigh a nectar and calibrate its grip with the nectar selected.</li>
 <li>The transfer path is drawn from your cross-section at 0.351 mm per pixel and is only for the animation. Ball-to-ball collisions are ignored.</li>
 </ul>
 </div></section>
@@ -191,22 +197,28 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 
 <script>
 // ===== physics core (meters, seconds, kg, rad). World: x toward hive, y up, tiles at y=0.
-// Shooter-local origin = centre of the ball as it leaves the roller nip.
+// Shooter geometry is measured from the hole centre: the midpoint between the two wheel axles, on the turret axis.
+// Each ball leaves the wheels a little above that, at its own exit point (higher for a bigger ball).
 const G = 9.81, RHO = 1.2;
 const DEFAULTS = {
-  rpm: 4900, eta: 0.32, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72, growth: 5,
-  defAngle: 76, defLen: 104, defPx: -55, defPy: 67, eDef: 0.55, muDef: 0.35,
-  ballD: 71, ballM: 25, Cd: 0.47, magnus: 1, eHive: 0.45,
-  dist: 95, aimOff: 43.2, exitH: 22, side: 1,
+  rpm: 4900, eta: 0.32, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72, growth: 5, wheelC: 141,
+  defAngle: 76, defLen: 104, defPx: -55, defPy: 79, eDef: 0.55, muDef: 0.35,
+  ball: 'pollen', ballD: 71, ballM: 25, nectD: 91, nectM: 41, nectEta: 0.32, Cd: 0.47, magnus: 1, eHive: 0.45,
+  dist: 95, aimOff: 43.2, exitH: 20.8, side: 1,
   J: 575, motFree: 5914, motStall: 0.189, motFric: 0.0245, vbat: 12, drainK: 0.26, kP: 12, kI: 20, tol: 30, gateDelay: 0.3, vT: 1.0, nBalls: 4,
 };
 
 function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
 
+// the ball being shot: pollen (71 mm, yellow) or nectar (91 mm, red); each has its own size, mass and grip
+function ballOf(p) { return p.ball === 'nectar' ? { kind: 'nectar', D: p.nectD, M: p.nectM, eta: p.nectEta } : { kind: 'pollen', D: p.ballD, M: p.ballM, eta: p.eta }; }
+// how far above the hole centre a ball of diameter D (mm) loses contact with the wheels (m): where axle-to-ball-centre = wheel radius + ball radius
+function exitRise(p, D) { const R = p.rollerD / 2 + D / 2, h = (p.wheelC || 141) / 2; return Math.sqrt(Math.max(0, R * R - h * h)) / 1000; }
+
 function makeWorld(p) {
-  const r = p.ballD / 2000, m = p.ballM / 1000;
-  const w = { p, r, m, I: (2 / 3) * m * r * r, k: 0.5 * RHO * p.Cd * Math.PI * r * r / m, exitY: p.exitH / 100, segs: [] };
-  const a = p.defAngle * Math.PI / 180, A = [p.defPx / 1000, w.exitY + p.defPy / 1000];
+  const bo = ballOf(p), r = bo.D / 2000, m = bo.M / 1000, holeY = p.exitH / 100;
+  const w = { p, r, m, eta: bo.eta, kind: bo.kind, I: (2 / 3) * m * r * r, k: 0.5 * RHO * p.Cd * Math.PI * r * r / m, holeY, exitY: holeY + exitRise(p, bo.D), segs: [] };
+  const a = p.defAngle * Math.PI / 180, A = [p.defPx / 1000, holeY + p.defPy / 1000];
   const B = [A[0] + Math.cos(a) * p.defLen / 1000, A[1] + Math.sin(a) * p.defLen / 1000];
   w.def = { A, B };
   w.segs.push({ a: A, b: B, e: p.eDef, mu: p.muDef, tag: 'def' });
@@ -239,8 +251,8 @@ function surf(rpm, p) { return rpm * 2 * Math.PI / 60 * wheelD(rpm, p) / 2000; }
 // ball state leaving the nip; rpmL/rpmR = roller speeds at that instant
 function launch(w, rpmL, rpmR) {
   const p = w.p, vL = surf(rpmL, p), vR = surf(rpmR, p);
-  const v0 = p.eta * (vL + vR) / 2, tl = p.exitTilt * Math.PI / 180;
-  return { x: 0, y: w.exitY, vx: -v0 * Math.sin(tl), vy: v0 * Math.cos(tl), om: p.eta * (vR - vL) / (p.ballD / 1000),
+  const v0 = w.eta * (vL + vR) / 2, tl = p.exitTilt * Math.PI / 180;
+  return { x: 0, y: w.exitY, vx: -v0 * Math.sin(tl), vy: v0 * Math.cos(tl), om: w.eta * (vR - vL) / (2 * w.r),
     t: 0, v0, apex: w.exitY, hits: {}, inT: 0, entered: false, out: false, done: false, cross: null, entryAng: null, after: null };
 }
 
@@ -324,13 +336,13 @@ function rollerStep(rl, p, dt, on) {
 // energy pulled out of the rollers by one ball (slip losses scale with 1/eta)
 // drainK > 0: measured burst load factor from ShooterIdent, energy per ball (both wheels) = drainK · m · surface speed²
 function rollerDrain(rl, p, v0, om) {
-  const m = p.ballM / 1000, r = p.ballD / 2000, vs = v0 / p.eta, J = p.J * 1e-7;
-  const E = p.drainK > 0 ? p.drainK * m * vs * vs : (0.5 * m * v0 * v0 + 0.5 * (2 / 3) * m * r * r * om * om) / p.eta;
+  const bo = ballOf(p), m = bo.M / 1000, r = bo.D / 2000, vs = v0 / bo.eta, J = p.J * 1e-7;
+  const E = p.drainK > 0 ? p.drainK * m * vs * vs : (0.5 * m * v0 * v0 + 0.5 * (2 / 3) * m * r * r * om * om) / bo.eta;
   for (const k of ['L', 'R']) rl[k] = Math.sqrt(Math.max(0, rl[k] * rl[k] - E / J));
 }
 const rpmOf = w => w * 30 / Math.PI;
 
-if (typeof module !== 'undefined') module.exports = { DEFAULTS, makeWorld, launch, step, simulate, rollerStep, rollerDrain, rpmOf, surf, wheelD };
+if (typeof module !== 'undefined') module.exports = { DEFAULTS, ballOf, exitRise, makeWorld, launch, step, simulate, rollerStep, rollerDrain, rpmOf, surf, wheelD };
 
 </script>
 <script>
@@ -342,17 +354,20 @@ const SL = [
   ['rpm','Roller target speed',500,6000,50,'rpm'],['eta','Grip efficiency (exit ÷ roller surface speed)',0.2,1,0.01,''],
   ['rightPct','Second roller speed',80,120,1,'%'],['gear','Roller ÷ motor speed ratio',0.5,3,0.05,'×'],
   ['exitTilt','Exit tilt toward deflector',-10,10,0.5,'°'],['rollerD','Wheel diameter at rest',50,100,1,'mm'],
-  ['growth','Wheel diameter growth at 4500 rpm',0,15,0.5,'mm']]],
+  ['growth','Wheel diameter growth at 4500 rpm',0,15,0.5,'mm'],['wheelC','Wheel centre distance',100,200,0.5,'mm']]],
  ['Deflector', [
   ['defAngle','Angle from horizontal',20,160,0.5,'°'],['defLen','Length',50,300,1,'mm'],
-  ['defPx','Pivot x from exit point',-200,100,1,'mm'],['defPy','Pivot height above exit point',-50,250,1,'mm'],
+  ['defPx','Pivot x from hole centre (between the wheel axles)',-200,100,1,'mm'],['defPy','Pivot height above hole centre',-50,300,1,'mm'],
   ['eDef','Bounciness (restitution)',0.1,0.95,0.01,''],['muDef','Friction',0,1,0.01,'']]],
- ['Pollen', [
+ ['Pollen (yellow)', [
   ['ballD','Diameter',60,80,0.5,'mm'],['ballM','Mass',10,60,0.5,'g'],['Cd','Drag coefficient',0.2,0.8,0.01,''],
   ['eHive','Bounciness off the hive',0.1,0.9,0.01,''],['magnus','Magnus lift from spin','chk']]],
+ ['Nectar (red)', [
+  ['nectD','Diameter',70,110,0.5,'mm'],['nectM','Mass (estimate, weigh one)',10,150,0.5,'g'],
+  ['nectEta','Grip efficiency for nectar',0.2,1,0.01,'']]],
  ['Robot position', [
   ['dist','Distance, exit → aim point (TeleOp orbit distance)',20,250,1,'cm'],
-  ['aimOff','Aim point from hive centre (Y55 = 43.2, Y85 = 33.0)',0,60,0.1,'cm'],['exitH','Exit height above tiles',10,60,0.5,'cm'],
+  ['aimOff','Aim point from hive centre (Y55 = 43.2, Y85 = 33.0)',0,60,0.1,'cm'],['exitH','Hole centre (wheel axles) height above tiles',10,60,0.1,'cm'],
   ['side','Raised cell faces the robot (untick = hive tipped away)','chk']]],
  ['Motors and feed', [
   ['J','Inertia per wheel side',100,10000,10,'g·cm²'],['motFree','Motor free speed @12 V',3000,7000,10,'rpm'],
@@ -365,7 +380,7 @@ const SL = [
 ];
 const STEP = {}; SL.forEach(g => g[1].forEach(d => STEP[d[0]] = d[4]));
 const fmt = (k, v) => { const s = STEP[k]; const dec = s >= 1 ? 0 : s >= 0.1 ? 1 : s >= 0.01 ? 2 : s >= 0.001 ? 3 : 4; return (+v).toFixed(dec); };
-let P; try { P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('pollenSim9') || '{}') }; } catch (e) { P = { ...DEFAULTS }; }
+let P; try { P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('deflectorSim10') || '{}') }; } catch (e) { P = { ...DEFAULTS }; }
 
 // ---------- controls
 $('ctl').innerHTML = SL.map(([g, rows]) => `<fieldset><legend>${g}</legend>` + rows.map(d => d[2] === 'chk'
@@ -374,6 +389,7 @@ $('ctl').innerHTML = SL.map(([g, rows]) => `<fieldset><legend>${g}</legend>` + r
      <input type="range" id="r_${d[0]}" min="${d[2]}" max="${d[3]}" step="${d[4]}" aria-label="${d[1]}">
      <input type="number" id="n_${d[0]}" min="${d[2]}" max="${d[3]}" step="${d[4]}" aria-label="${d[1]} value"></div>`).join('') + '</fieldset>').join('');
 function syncUI() {
+  document.querySelectorAll('input[name=ballk]').forEach(r => r.checked = r.value === (P.ball === 'nectar' ? 'nectar' : 'pollen'));
   SL.forEach(g => g[1].forEach(d => { const k = d[0];
     if (d[2] === 'chk') $('k_' + k).checked = k === 'side' ? P[k] === 1 : !!P[k]; else { $('r_' + k).value = P[k]; $('n_' + k).value = fmt(k, P[k]); } }));
 }
@@ -387,9 +403,9 @@ SL.forEach(g => g[1].forEach(d => { const k = d[0];
 let Wd, preview;
 function rebuild(k) {
   Wd = makeWorld(P); preview = simulate(P, P.rpm, P.rpm * P.rightPct / 100, true);
-  try { localStorage.setItem('pollenSim9', JSON.stringify(P)); } catch (e) {}
+  try { localStorage.setItem('deflectorSim10', JSON.stringify(P)); } catch (e) {}
   if (k && map.done && k !== map.key && k !== 'rpm' && !['J','kP','tol','gateDelay','vT','nBalls'].includes(k)) { map.stale = true; drawMap(); }
-  if (k === 'nBalls' || k === 'ballD') reload();
+  if (['nBalls', 'ballD', 'nectD', 'ball', 'wheelC', 'rollerD'].includes(k)) reload();
   if (!flying.length && !inRoll.length) showStats(preview, null, true);
 }
 
@@ -412,7 +428,7 @@ let idleOn = true, intake = false, gate = 0, gateTgt = 0, speed = 1, simT = 0, h
 let queue = [], inRoll = [], flying = [], traces = [], hist = [], shotMarks = [], landed = [];
 const seq = { mode: 'none', t: 0, one: false, startedIdle: false, fired: 0 };
 let rec = null, lastStats = null, shotN = 0;
-function reload() { const D = P.ballD / 1000 + 0.002; queue = []; for (let i = 0; i < P.nBalls; i++) queue.push({ s: path.gate - i * D }); inRoll = []; }
+function reload() { const D = 2 * Wd.r + 0.002; queue = []; for (let i = 0; i < P.nBalls; i++) queue.push({ s: path.gate - i * D }); inRoll = []; }
 function startSeq(one) {
   if (seq.mode !== 'none') return; if (!queue.length && !inRoll.length) reload();
   seq.mode = 'wait'; seq.one = one; seq.fired = 0; seq.t = 0; seq.startedIdle = !idleOn;
@@ -432,12 +448,12 @@ function tick(dt) {
   }
   gate += Math.sign(gateTgt - gate) * Math.min(Math.abs(gateTgt - gate), dt / 0.15);
   if (intake) {
-    const D = P.ballD / 1000 + 0.002; queue.sort((a, b) => b.s - a.s);
+    const D = 2 * Wd.r + 0.002; queue.sort((a, b) => b.s - a.s);
     for (let i = 0; i < queue.length; i++) { const q = queue[i]; let ns = q.s + P.vT * dt;
       if (gate < 0.9) ns = Math.min(ns, path.gate); if (i > 0) ns = Math.min(ns, queue[i - 1].s - D); q.s = Math.max(q.s, ns); }
     for (let i = queue.length - 1; i >= 0; i--) if (queue[i].s >= path.grab) {
       if (seq.one && seq.fired + inRoll.length >= 1) { queue[i].s = path.grab - 1e-4; continue; }
-      const v0 = P.eta * surf((rpmOf(rl.L) + rpmOf(rl.R)) / 2, P);
+      const v0 = Wd.eta * surf((rpmOf(rl.L) + rpmOf(rl.R)) / 2, P);
       inRoll.push({ t: 0, v0, dur: 2 * (path.end - path.grab) / (P.vT + v0), s: path.grab }); queue.splice(i, 1); }
   }
   for (let i = inRoll.length - 1; i >= 0; i--) { const r = inRoll[i]; r.t += dt;
@@ -487,16 +503,17 @@ function readColors() { const pr = document.createElement('i'); pr.style.display
   const get = v => { pr.style.color = `var(${v})`; return getComputedStyle(pr).color; };
   C = { ink: get('--ink'), mute: get('--mute'), line: get('--line'), conc: get('--conc'), plane: get('--plane'), bg: get('--bg') }; pr.remove(); }
 const RC = { 'Scored': '#ffe600', 'Bounced out': '#e08a00', 'Hit rim / wall': '#8a8a85', 'Hit hive frame': '#3d3d3a', 'Short': '#4f7cac', 'Long': '#d62828', 'Too low': '#a7c4e0' };
-function ball(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#ffe600'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = '#7a6d00'; g.stroke(); }
+function ball(g, x, y, r) { const nec = Wd && Wd.kind === 'nectar'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = nec ? '#d62828' : '#ffe600'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = nec ? '#6e1010' : '#7a6d00'; g.stroke(); }
 function label(g, t, x, y, al) { g.font = '12px "Hanken Grotesk",sans-serif'; g.textAlign = al || 'left'; g.fillStyle = C.mute; g.fillText(t, x, y); }
 function polyline(g, pts, K, X, Y) { g.beginPath(); for (let i = 0; i < pts.length; i += 2) { const px = X(pts[i]), py = Y(pts[i + 1] - K); i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); }
 
 // ---------- shooter cross-section
 let k1;
+const DR = 0.0119;   // drawing origin above the hole centre (where a 71 mm pollen leaves the wheels)
 function drawShooter() {
   const [g, w, h] = fitCanvas($('c1')); g.clearRect(0, 0, w, h);
-  const top = Math.max(0.19, (Wd.def.B[1] - Wd.exitY) + 0.03, (Wd.def.A[1] - Wd.exitY) + 0.03);
-  const k = k1 = cam(w, h, -0.125, 0.235, -0.165, top, 14), X = k.X, Y = k.Y, s = k.s, ey = Wd.exitY;
+  const ey = Wd.holeY + DR, top = Math.max(0.19, (Wd.def.B[1] - ey) + 0.03, (Wd.def.A[1] - ey) + 0.03);
+  const k = k1 = cam(w, h, -0.125, 0.235, -0.165, top, 14), X = k.X, Y = k.Y, s = k.s;
   if ($('ov').checked && CAD.complete && CAD.naturalWidth) { const mpp = 0.000351;
     g.globalAlpha = 0.32; g.drawImage(CAD, X(-295 * mpp), Y(462.8 * mpp), 1001 * mpp * s, 945 * mpp * s); g.globalAlpha = 1; }
   g.lineWidth = 1; g.strokeStyle = C.line; g.strokeRect(X(-0.097), Y(0.048), 0.308 * s, 0.195 * s);
@@ -516,6 +533,10 @@ function drawShooter() {
   { const v = surf(rpmOf(rl.L), P), off = (simT * v) % 0.012; g.lineWidth = 1; g.beginPath();
     for (let yy = -0.048 + off; yy < 0.024; yy += 0.012) { g.moveTo(X(-0.014), Y(yy)); g.lineTo(X(0.014), Y(yy)); } g.stroke(); }
   label(g, `2 × 72 mm wheels · ${Math.round(rpmOf(rl.L))} rpm`, X(0.02), Y(-0.012));
+  { const hy = Y(-DR), ex = Y(Wd.exitY - ey); g.strokeStyle = C.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(0) - 7, hy); g.lineTo(X(0) + 7, hy); g.moveTo(X(0), hy - 7); g.lineTo(X(0), hy + 7); g.stroke();
+    label(g, 'hole centre (0, 0)', X(-0.02), hy + 4, 'right');
+    g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(-0.016), ex); g.lineTo(X(0.016), ex); g.stroke(); g.setLineDash([]);
+    label(g, `${Wd.kind} exits +${((Wd.exitY - Wd.holeY) * 1000).toFixed(0)} mm`, X(-0.02), ex - 4, 'right'); }
   // trace and balls near the shooter
   g.lineWidth = 2; for (const t of traces.slice(-3)) { g.strokeStyle = RC[t.res]; g.globalAlpha = 0.6; polyline(g, t.path, ey, X, Y); } g.globalAlpha = 1;
   for (const b of flying) { g.strokeStyle = C.ink; g.globalAlpha = 0.5; polyline(g, b.path, ey, X, Y); g.globalAlpha = 1; }
@@ -525,7 +546,7 @@ function drawShooter() {
   g.fillStyle = C.bg; g.strokeStyle = '#5b2bd6'; g.lineWidth = 2; g.beginPath(); g.arc(X(A[0]), Y(A[1] - ey), 6, 0, 7); g.fill(); g.stroke();
   g.beginPath(); g.arc(X(B[0]), Y(B[1] - ey), 7, 0, 7); g.fillStyle = '#5b2bd6'; g.fill();
   label(g, `deflector ${P.defAngle.toFixed(1)}° — drag`, X(B[0]) + 12, Y(B[1] - ey) + 4);
-  const r = P.ballD / 2000 * s;
+  const r = Wd.r * s;
   for (const q of queue) { const p = posAt(q.s); ball(g, X(p[0]), Y(p[1]), r); }
   for (const q of inRoll) { const p = posAt(q.s); ball(g, X(p[0]), Y(p[1]), r); }
   for (const b of flying) ball(g, X(b.x), Y(b.y - ey), r);
@@ -541,7 +562,7 @@ function drawShooter() {
 // drag the deflector
 let drag = null;
 function lp(e) { const rc = $('c1').getBoundingClientRect(); return [e.clientX - rc.left, e.clientY - rc.top]; }
-function hitDef(px, py) { const ey = Wd.exitY, A = Wd.def.A, B = Wd.def.B, ax = k1.X(A[0]), ay = k1.Y(A[1] - ey), bx = k1.X(B[0]), by = k1.Y(B[1] - ey);
+function hitDef(px, py) { const ey = Wd.holeY + DR, A = Wd.def.A, B = Wd.def.B, ax = k1.X(A[0]), ay = k1.Y(A[1] - ey), bx = k1.X(B[0]), by = k1.Y(B[1] - ey);
   if (Math.hypot(px - ax, py - ay) < 14) return 'pivot';
   const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
   return Math.hypot(px - ax - t * dx, py - ay - t * dy) < 14 ? 'angle' : null; }
@@ -549,8 +570,8 @@ $('c1').addEventListener('pointerdown', e => { const [x, y] = lp(e); drag = hitD
 $('c1').addEventListener('pointermove', e => { const [x, y] = lp(e);
   if (!drag) { $('c1').style.cursor = hitDef(x, y) ? 'grab' : 'default'; return; }
   const lx = k1.ix(x), ly = k1.iy(y);
-  if (drag === 'pivot') { P.defPx = Math.round(Math.max(-200, Math.min(100, lx * 1000))); P.defPy = Math.round(Math.max(-50, Math.min(250, ly * 1000))); }
-  else { const a = Math.atan2(ly - P.defPy / 1000, lx - P.defPx / 1000) * 180 / Math.PI; P.defAngle = Math.round(Math.max(20, Math.min(160, a)) * 2) / 2; }
+  if (drag === 'pivot') { P.defPx = Math.round(Math.max(-200, Math.min(100, lx * 1000))); P.defPy = Math.round(Math.max(-50, Math.min(300, (ly + DR) * 1000))); }
+  else { const a = Math.atan2(ly + DR - P.defPy / 1000, lx - P.defPx / 1000) * 180 / Math.PI; P.defAngle = Math.round(Math.max(20, Math.min(160, a)) * 2) / 2; }
   syncUI(); rebuild(drag === 'pivot' ? 'defPx' : 'defAngle'); });
 $('c1').addEventListener('pointerup', () => drag = null);
 
@@ -563,7 +584,7 @@ function drawField() {
   g.strokeStyle = C.line; g.lineWidth = 1; g.font = '12px "Hanken Grotesk",sans-serif';
   for (let v = 0.5; v < y1; v += 0.5) { g.beginPath(); g.moveTo(X(-0.4), Y(v)); g.lineTo(w, Y(v)); g.stroke(); label(g, `${v.toFixed(1)} m`, X(-0.38), Y(v) - 4); }
   g.fillStyle = C.conc; g.fillRect(0, Y(0), w, h - Y(0)); label(g, 'tiles', X(-0.38), Y(0) + 14);
-  const ey = Wd.exitY;
+  const ey = Wd.holeY + DR;
   g.fillStyle = C.conc; g.strokeStyle = C.ink; g.lineWidth = 1.5; const fb = 0.03, rt = ey + 0.06;
   g.fillRect(X(-0.225), Y(rt), 0.45 * s, (rt - fb) * s); g.strokeRect(X(-0.225), Y(rt), 0.45 * s, (rt - fb) * s);
   label(g, 'robot (450 mm, turret on centre)', X(0), Y(fb) - 6, 'center');
@@ -594,7 +615,7 @@ function drawField() {
   // predicted path, traces, live balls
   g.setLineDash([5, 5]); g.strokeStyle = C.mute; g.lineWidth = 1.5; polyline(g, preview.path, 0, X, Y); g.setLineDash([]);
   g.lineWidth = 2.5; traces.forEach((t, i) => { g.globalAlpha = 0.35 + 0.65 * (i + 1) / traces.length; g.strokeStyle = RC[t.res]; polyline(g, t.path, 0, X, Y); }); g.globalAlpha = 1;
-  const r = Math.max(3, P.ballD / 2000 * s);
+  const r = Math.max(3, Wd.r * s);
   for (const b of flying) { g.strokeStyle = C.ink; g.lineWidth = 1.5; polyline(g, b.path.concat([b.x, b.y]), 0, X, Y); ball(g, X(b.x), Y(b.y), r); }
   for (const l of landed) { g.globalAlpha = Math.max(0, 1 - (simT - l.t) / 2.5); ball(g, X(l.x), Y(l.y), r);
     g.font = '600 13px "Hanken Grotesk",sans-serif'; g.fillStyle = C.ink; g.textAlign = 'center'; g.fillText(l.res, X(l.x), Y(l.y) - r - 8); g.globalAlpha = 1; }
@@ -615,7 +636,7 @@ function drawRpm() {
 }
 
 // ---------- tuning map
-const MX = { dist: ['Exit → aim point', 'cm', 30, 250, 23], defAngle: ['Deflector angle', '°', 55, 89, 35], exitH: ['Exit height', 'cm', 15, 60, 31] };
+const MX = { dist: ['Exit → aim point', 'cm', 30, 250, 23], defAngle: ['Deflector angle', '°', 55, 89, 35], exitH: ['Hole centre height', 'cm', 15, 60, 31] };
 const RES = ['Scored', 'Bounced out', 'Hit rim / wall', 'Hit hive frame', 'Short', 'Long', 'Too low'];
 const map = { key: 'dist', grid: null, col: 0, done: false, running: false, stale: false, ny: 101, y0: 1000, y1: 6000 };
 $('lg').innerHTML = RES.map(r => `<span><i style="background:${RC[r]}"></i>${r}</span>`).join('');
@@ -661,7 +682,7 @@ function table() {
     if (best) { const rp = j => map.y0 + (map.y1 - map.y0) * j / (map.ny - 1), d = map.x0 + (map.x1 - map.x0) * i / (map.nx - 1);
       rows.push([Math.round(d), Math.round((rp(best[0]) + rp(best[1])) / 2 / 10) * 10, Math.round((rp(best[1]) - rp(best[0])) / 2)]); } }
   if (!rows.length) { $('tbl').innerHTML = '<p>No distance scored in this rpm range. Try a steeper deflector or a different pivot.</p>'; return; }
-  const code = `// distance (cm) from shooter exit (turret axis) to the aim point -> roller rpm, from the pollen shooter sim\n// aim point ${map.P.aimOff} cm from the hive centre (Y55 = 43.2)\n// deflector ${map.P.defAngle}°, grip ${map.P.eta}, exit height ${map.P.exitH} cm (window ± shown in comments)\nstatic final double[][] RPM_TABLE = {\n` +
+  const code = `// distance (cm) from shooter exit (turret axis) to the aim point -> roller rpm, from Deflector Sim (${map.P.ball === 'nectar' ? 'nectar' : 'pollen'})\n// aim point ${map.P.aimOff} cm from the hive centre (Y55 = 43.2)\n// deflector ${map.P.defAngle}°, grip ${map.P.ball === 'nectar' ? map.P.nectEta : map.P.eta}, hole centre ${map.P.exitH} cm up, pivot (${map.P.defPx}, ${map.P.defPy}) mm from hole centre (window ± shown in comments)\nstatic final double[][] RPM_TABLE = {\n` +
     rows.map(r => `    {${r[0]}, ${r[1]}},   // ±${r[2]} rpm`).join('\n') + '\n};';
   $('tbl').innerHTML = `<h2 style="font-size:18px;margin-top:14px">Distance → rpm lookup for your TeleOp</h2><p class="sub">Centre of the widest scoring band at each distance. Narrow windows mean rpm droop between shots will cause misses.</p><button id="cp">Copy Java</button><pre id="code"></pre>`;
   $('code').textContent = code;
@@ -671,10 +692,10 @@ function table() {
 // ---------- calibration
 $('calGo').addEventListener('click', () => { const rpm = +$('calR').value, hc = +$('calH').value / 100;
   if (!(rpm > 0 && hc > 0)) { $('calOut').textContent = 'Enter an rpm and a rise above zero.'; return; }
-  const r = P.ballD / 2000, k = 0.5 * 1.2 * P.Cd * Math.PI * r * r / (P.ballM / 1000), v = Math.sqrt((Math.exp(2 * k * hc) - 1) * 9.81 / k), eta = v / surf(rpm, P);
+  const r = Wd.r, k = 0.5 * 1.2 * P.Cd * Math.PI * r * r / Wd.m, v = Math.sqrt((Math.exp(2 * k * hc) - 1) * 9.81 / k), eta = v / surf(rpm, P);
   if (eta > 1.05) { $('calOut').textContent = `That needs ${v.toFixed(2)} m/s, faster than the roller surface (${surf(rpm, P).toFixed(2)} m/s). Check the rpm or the measurement.`; return; }
-  P.eta = Math.max(0.2, Math.min(1, +eta.toFixed(2))); syncUI(); rebuild('eta');
-  $('calOut').textContent = `Launch speed ≈ ${v.toFixed(2)} m/s (drag included) → grip efficiency set to ${P.eta}.`; });
+  const gk = P.ball === 'nectar' ? 'nectEta' : 'eta'; P[gk] = Math.max(0.2, Math.min(1, +eta.toFixed(2))); syncUI(); rebuild(gk);
+  $('calOut').textContent = `Launch speed ≈ ${v.toFixed(2)} m/s (drag included) → ${P.ball === 'nectar' ? 'nectar' : 'pollen'} grip efficiency set to ${P[gk]}.`; });
 
 // ---------- buttons and keys
 $('bAll').addEventListener('click', () => startSeq(false));
@@ -684,6 +705,7 @@ $('bIdle').addEventListener('click', e => { idleOn = !idleOn; e.currentTarget.se
 $('bClr').addEventListener('click', () => { traces = []; landed = []; });
 $('bReset').addEventListener('click', () => { P = { ...DEFAULTS }; syncUI(); rebuild('reset'); reload(); });
 $('bMap').addEventListener('click', () => { if (!map.running) runMap(); });
+document.querySelectorAll('input[name=ballk]').forEach(r => r.addEventListener('change', e => { P.ball = e.target.value; traces = []; landed = []; rebuild('ball'); }));
 document.querySelectorAll('input[name=spd]').forEach(r => r.addEventListener('change', e => speed = +e.target.value));
 addEventListener('keydown', e => { if (e.target.closest('input,select,textarea,button')) return;
   if (e.code === 'Space') { e.preventDefault(); startSeq(false); } else if (e.key === 'r' || e.key === 'R') { if (seq.mode === 'none') reload(); } });
