@@ -1050,6 +1050,30 @@ form.addEventListener('submit', async e => {
   finally { send.disabled = false; }
 });
 load();
+// reviews drift slowly sideways on their own; a click, tap, arrow key or nav button stops it for good, hovering pauses it
+(() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const SPEED = 18, END_PAUSE = 2500;   // px per second; wait at the end before going back to the first review
+  let on = true, hover = false, x = track.scrollLeft, last = 0, waitUntil = 0;
+  track.style.scrollSnapType = 'none'; track.style.scrollBehavior = 'auto';   // snapping would undo the tiny steps
+  const stop = () => { if (!on) return; on = false; track.style.scrollSnapType = ''; track.style.scrollBehavior = ''; };
+  track.addEventListener('pointerdown', stop); track.addEventListener('keydown', stop); track.addEventListener('wheel', stop, { passive: true });
+  $('rvPrev').addEventListener('pointerdown', stop); $('rvNext').addEventListener('pointerdown', stop);
+  $('rvPrev').addEventListener('keydown', stop); $('rvNext').addEventListener('keydown', stop);
+  track.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hover = true; });
+  track.addEventListener('pointerleave', () => { hover = false; x = track.scrollLeft; });
+  function step(t) {
+    if (!on) return;
+    const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t;
+    const max = track.scrollWidth - track.clientWidth;
+    if (max > 2 && !hover && !document.hidden && t >= waitUntil) {
+      if (x >= max - 0.5) { track.scrollTo({ left: 0, behavior: 'smooth' }); x = 0; waitUntil = t + END_PAUSE; }
+      else { x = Math.min(max, x + SPEED * dt); track.scrollLeft = x; if (x >= max - 0.5) waitUntil = t + END_PAUSE; }
+    }
+    requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+})();
 })();
 </script>
 <aside class="sup" id="sup" aria-label="Support">
