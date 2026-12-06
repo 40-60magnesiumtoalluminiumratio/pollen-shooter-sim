@@ -150,6 +150,10 @@ body.basic .adv{display:none!important}
 .hive-svg .hv-box{fill:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.1))}.hive-svg .hv-foot{fill:var(--ink);stroke:none}.hive-svg .hv-pivot{fill:var(--ink);stroke:none}
 .hive-score{text-align:center;font-size:13px;margin-bottom:4px;transition:color .3s}.hive-score.pop{color:var(--yel);font-weight:700}
 @media print{.hive{display:none}}
+.bar .bi{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:6px}
+#bReset{--g:0;transition:box-shadow .12s,border-color .12s,color .12s;box-shadow:0 0 calc(var(--g) * 18px) calc(var(--g) * 3px) rgba(230,40,40,calc(var(--g) * .75));
+  border-color:color-mix(in srgb,#e62828 calc(var(--g) * 100%),var(--line))}
+#bReset:hover{--g:1!important;color:#ff5a5a}
 .numwall{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
 .numwall::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(100% + 96px);background:light-dark(rgba(0,0,0,.035),rgba(255,255,255,.035));
   -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22300%22%20height%3D%2296%22%3E%3Cg%20font-family%3D%22ui-monospace%2CMenlo%2CConsolas%2Cmonospace%22%20font-size%3D%2220%22%20font-weight%3D%22700%22%20fill%3D%22%23000%22%3E%3Ctext%20x%3D%220%22%20y%3D%2230%22%3E32893%3C/text%3E%3Ctext%20x%3D%22150%22%20y%3D%2230%22%3E32893%3C/text%3E%3Ctext%20x%3D%2275%22%20y%3D%2278%22%3E32893%3C/text%3E%3Ctext%20x%3D%22225%22%20y%3D%2278%22%3E32893%3C/text%3E%3C/g%3E%3C/svg%3E") 0 0/300px 96px repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22300%22%20height%3D%2296%22%3E%3Cg%20font-family%3D%22ui-monospace%2CMenlo%2CConsolas%2Cmonospace%22%20font-size%3D%2220%22%20font-weight%3D%22700%22%20fill%3D%22%23000%22%3E%3Ctext%20x%3D%220%22%20y%3D%2230%22%3E32893%3C/text%3E%3Ctext%20x%3D%22150%22%20y%3D%2230%22%3E32893%3C/text%3E%3Ctext%20x%3D%2275%22%20y%3D%2278%22%3E32893%3C/text%3E%3Ctext%20x%3D%22225%22%20y%3D%2278%22%3E32893%3C/text%3E%3C/g%3E%3C/svg%3E") 0 0/300px 96px repeat;animation:numwall 6s linear infinite;will-change:transform}
@@ -300,7 +304,11 @@ body.basic .adv{display:none!important}
   </span></div>
 <p class="sub" id="modeHint" style="margin:6px 0 12px"></p>
 <div class="ctl" id="ctl"></div>
-<div class="bar"><button id="bReset">Reset to defaults</button><span class="unit">Settings are remembered in this browser.</span></div>
+<div class="bar"><button id="bReset">Reset to defaults</button>
+  <button id="bExport"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>Download settings (CSV)</button>
+  <button id="bImport"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7 8m5-5 5 5M4 19h16"/></svg>Import settings (CSV)</button>
+  <input type="file" id="fImport" accept=".csv,text/csv" hidden>
+  <span class="unit" id="setMsg" role="status">Settings are remembered in this browser.</span></div>
 </div>
 <div class="hive" id="hive" aria-hidden="true"><div class="hive-score" id="hiveScore">Throw 4 pollen into the basket!</div>
 <svg viewBox="0 0 220 220" width="440" height="440" class="hive-svg">
@@ -854,6 +862,50 @@ $('bRel').addEventListener('click', () => { if (seq.mode === 'none') reload(); }
 $('bIdle').addEventListener('click', e => { idleOn = !idleOn; e.currentTarget.setAttribute('aria-pressed', idleOn); e.currentTarget.textContent = idleOn ? 'Rollers idling' : 'Rollers off'; });
 $('bClr').addEventListener('click', () => { traces = []; landed = []; });
 $('bReset').addEventListener('click', () => { const keep = { lay: P.lay, mag: P.mag }; P = { ...DEFAULTS, ...keep }; syncUI(); rebuild('reset'); reload(); });
+// ---------- settings as CSV: key,value,label,unit (one row per setting; magazine and CAD layout as text)
+const SPEC = {}; SL.forEach(g => g[1].forEach(d => { SPEC[d[0]] = d; }));
+const csvCell = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+function settingsCSV() {
+  const rows = [['key', 'value', 'label', 'unit']];
+  for (const k of Object.keys(DEFAULTS)) { const d = SPEC[k]; rows.push([k, String(P[k]), d ? d[1] : '', d && d[2] !== 'chk' ? d[5] || '' : '']); }
+  rows.push(['mag', P.mag.join('|'), 'Magazine, ball 1 to 4 (pollen or nectar)', '']);
+  if (P.lay) rows.push(['lay', JSON.stringify(P.lay), 'Part positions from Align to CAD', '']);
+  return rows.map(r => r.map(c => csvCell(String(c))).join(',')).join('\r\n') + '\r\n'; }
+function parseCSV(text) { const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) { const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c; }
+  if (cell || row.length) { row.push(cell); rows.push(row); } return rows; }
+const setMsg = (t, bad) => { $('setMsg').textContent = t; $('setMsg').style.color = bad ? '#d62828' : ''; };
+$('bExport').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([settingsCSV()], { type: 'text/csv' })), a = document.createElement('a');
+  a.href = url; a.download = 'deflectsim-settings.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setMsg('Settings downloaded as deflectsim-settings.csv.'); });
+$('bImport').addEventListener('click', () => $('fImport').click());
+$('fImport').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let rows; try { rows = parseCSV(await f.text()); } catch (err) { setMsg('Could not read that file.', true); return; }
+  const next = { ...P }; let n = 0, skipped = 0;
+  for (const r of rows) { const k = (r[0] || '').trim(), v = (r[1] || '').trim(); if (!k || k === 'key') continue;
+    if (k === 'mag') { const m = v.split('|').map(x => x.trim() === 'nectar' ? 'nectar' : 'pollen'); if (m.length === 4) { next.mag = m; n++; } else skipped++; continue; }
+    if (k === 'lay') { try { const o = JSON.parse(v); if (o && typeof o === 'object') { next.lay = o; n++; } else skipped++; } catch (err) { skipped++; } continue; }
+    if (!(k in DEFAULTS)) { skipped++; continue; }
+    if (typeof DEFAULTS[k] === 'number') { let x = +v.replace(',', '.'); const d = SPEC[k];
+      if (!isFinite(x) || v === '') { skipped++; continue; }
+      if (d && d[2] !== 'chk') x = Math.max(d[2], Math.min(d[3], x)); if (k === 'side') x = x < 0 ? -1 : 1;
+      next[k] = x; n++; }
+    else if (typeof DEFAULTS[k] === 'string') { next[k] = k === 'ball' ? (v === 'nectar' ? 'nectar' : 'pollen') : v; n++; } }
+  if (!n) { setMsg('No settings found in that file. Use a CSV downloaded from DeflectSIM.', true); return; }
+  P = next; syncUI(); rebuild('reset'); reload();
+  setMsg(`Imported ${n} setting${n === 1 ? '' : 's'} from ${f.name}${skipped ? ` (${skipped} row${skipped === 1 ? '' : 's'} skipped)` : ''}.`); });
+// the reset button glows red as the pointer gets near it
+(() => { const btn = $('bReset'), NEAR = 90;
+  addEventListener('pointermove', e => { const r = btn.getBoundingClientRect();
+    const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right), dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom), d = Math.hypot(dx, dy);
+    btn.style.setProperty('--g', d >= NEAR ? 0 : (1 - d / NEAR).toFixed(2)); }, { passive: true });
+  document.addEventListener('pointerleave', () => btn.style.setProperty('--g', 0)); })();
+
 $('bMap').addEventListener('click', () => { if (!map.running) runMap(); });
 document.querySelectorAll('input[name=spd]').forEach(r => r.addEventListener('change', e => speed = +e.target.value));
 addEventListener('keydown', e => { if (e.target.closest('input,select,textarea,button')) return;
