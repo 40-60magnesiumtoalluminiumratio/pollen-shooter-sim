@@ -62,7 +62,24 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 .notes{font-size:15px;color:var(--mute)}.notes li{margin:4px 0;max-width:80ch}
 #tip{font-size:14px;min-height:22px;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats b{font-size:18px}}
-@media(max-width:900px){.stage,.lower{grid-template-columns:minmax(0,1fr)}#f1{aspect-ratio:auto;min-height:380px}}
+.center{container-type:inline-size;min-width:0}
+@container (max-width:900px){.stage,.lower{grid-template-columns:minmax(0,1fr)}#f1{aspect-ratio:auto;min-height:380px}}
+body.basic .adv{display:none!important}
+.phead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.layout{display:grid;grid-template-columns:minmax(0,1fr)}
+.center{order:0}.side-l{order:1}.side-r{order:2}
+.side{padding:clamp(18px,3vw,32px) max(4vw,16px)}
+.side-l{background:var(--plane)}
+.side .notes{padding-left:18px}
+@media(min-width:1280px){
+  .layout{grid-template-columns:clamp(260px,20vw,340px) minmax(0,1fr) clamp(290px,22vw,380px)}
+  .side-l{order:0}.center{order:1}.side-r{order:2}
+  .side{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 18px;overscroll-behavior:contain}
+  .side-l{border-right:1px solid var(--line)}.side-r{border-left:1px solid var(--line)}
+  .side h2{font-size:18px}.side .notes{font-size:13.5px;line-height:1.5}.side .notes li{margin:6px 0}
+  .side .rv-card{flex-basis:86%}.side .rv-form{grid-template-columns:minmax(0,1fr)}.side .rv-track{margin:8px 0 14px}
+  .center .band{padding-left:clamp(16px,2vw,32px);padding-right:clamp(16px,2vw,32px)}
+}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 .rv-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px}
 .rv-nav{display:flex;gap:8px}.rv-nav button{min-width:44px;padding:0 12px}
@@ -86,6 +103,46 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 </style>
 </head>
 <body>
+<div class="layout">
+<aside class="side side-l" aria-label="How the model works">
+<h2>How the model works, and what's a guess</h2>
+<ul class="notes">
+<li>Exit speed = grip efficiency × average wheel surface speed. The 30A wheels grow when spun: the sim adds the measured growth (5 mm in diameter at 4500 rpm) scaled with rpm², so the rim speed rises a little faster than the rpm. A speed difference between the rollers adds spin; equal speeds give none.</li>
+<li>The ball is treated as a hollow 25 g shell (a solid polyethylene ball this size would weigh about 180 g). Quadratic air drag acts in flight, with its own drag coefficient for pollen and for nectar; light balls slow down a lot. Lift from spin (Magnus) is not modelled.</li>
+<li>Deflector and hive contacts use restitution plus Coulomb friction, so a glancing hit spins the ball up.</li>
+<li>Each wheel has its own DC motor model under a feedforward + P + I velocity loop, like your RUN_USING_ENCODER setup. The defaults are your robot's measured values from the <code>ShooterIdent</code> OpMode, averaged over both wheels: inertia 575 g·cm² per side, free speed 5914 rpm, stall torque 0.189 N·m, friction 0.0245 N·m and burst load factor 0.26. <code>shootermotor1</code> has about 70% more friction than <code>shootermotor2</code> (0.031 against 0.018 N·m). Battery voltage matters a lot near top speed: with friction, 11.5 V can only just hold 4900 rpm. Energy each ball removes from the wheels is the measured burst load factor × ball mass × wheel surface speed², from the OpMode's burst test. Until you measure it, the sim estimates it as ball kinetic energy ÷ grip efficiency (about 0.5 × grip).</li>
+<li>Feed follows your TeleOp: wait for both rollers inside tolerance, open the gate, start the intake after the gate delay, and keep pushing balls through.</li>
+<li>The hive comes from the official field STEP: pivot 111.65 cm above the tiles at the hive centre, beam tilted 30°, each cell a pentagon-section tube 52 cm wide and 37.5 cm tall running 0.24–0.54 m out along the beam, closed at the inner end and open at the outer end. The raised cell's mouth faces outward and 30° up, centred 151 cm high and 40 cm from the hive centre.</li>
+<li>The side view is a slice through the middle of the cell. Near the cell's sides the roof is lower (about 20 cm above the floor instead of 37.5 cm), so a shot that only just clears the roof here would hit it off-centre. The A-frame legs, at the ends of the cell, are drawn but don't collide. The hive base keeps robots at least 49.5 cm from the hive centre.</li>
+<li>The shooter comes from your shooter STEP. The wheel centres are 141 mm apart. At rest that leaves a 69 mm gap for a 71 mm ball (about 1 mm of squeeze per side), but with the wheels grown 5 mm at 4500 rpm the gap closes to about 64 mm (about 3.5 mm per side). Grip defaults to 0.32, back-calculated from the robot scoring at 4900 rpm from its 95 cm orbit around the Y55 aim point (138 cm from the hive centre). That's well below what the squeeze alone suggests, so measure it. When the wheels slow in a burst they also shrink and grip less. Measure grip to be sure.</li>
+<li>All shooter positions are measured from the <b>hole centre</b>: the midpoint between the two wheel axles, on the turret's axis. Each ball then leaves the wheels at its own exit point above that, where the gap between the wheels has opened to the ball's size. With wheel centres 141 mm apart, a 71 mm pollen leaves 12 mm above the hole centre and a 91 mm nectar 41 mm above it. The deflector stays put when you switch balls, so the nectar meets it sooner.</li>
+<li>The deflector is a 104 mm plate set at 76° (the angle you're running). Its hinge is 55 mm behind and 79 mm above the hole centre (67 mm above where pollen leaves; the CAD's 62 mm behind would miss the ball at 76°), which matches the robot. The hole centre is 20.8 cm above the tiles, from the 22 cm pollen exit height measured on the robot.</li>
+<li>Nectar is drawn red. It is 91 mm across, so it gets squeezed about 11 mm per side between wheels that leave a 69 mm gap at rest. It weighs 41 g. Its grip is set as a percentage of pollen's grip (100% = the same) and is still a guess: calibrate it with Nectar selected.</li>
+<li>The transfer path is drawn from your cross-section at 0.351 mm per pixel and is only for the animation. Ball-to-ball collisions are ignored.</li>
+</ul>
+</aside>
+<aside class="side side-r" id="reviews" aria-label="Reviews">
+<div class="rv-head">
+  <div><h2>Reviews</h2><p class="sub" id="rvSub" style="margin:0">What other teams think of the sim. Scroll sideways to read them all.</p></div>
+  <div class="rv-nav" id="rvNav"><button id="rvPrev" aria-label="Previous reviews">←</button><button id="rvNext" aria-label="Next reviews">→</button></div>
+</div>
+<div class="rv-away" id="rvAway" hidden>
+  <p style="margin:0 0 6px">Reviews are collected on the Claude-hosted copy of this simulator.</p>
+  <p style="margin:0"><a href="https://claude.ai/artifact/4hZuGV7Znk4tcVEVTTAych" target="_blank" rel="noopener">Read and leave reviews there →</a></p>
+</div>
+<div id="rvLive">
+<div class="rv-track" id="rvTrack" tabindex="0" aria-label="Reviews"><div class="rv-empty">Loading reviews…</div></div>
+<h2 style="font-size:18px">Leave a review</h2>
+<form class="rv-form" id="rvForm" novalidate>
+  <label>Your name <span>(required)</span><input id="rvName" maxlength="40" required autocomplete="name"></label>
+  <label>Team number <span>(optional, leave empty to stay anonymous)</span><input id="rvTeam" inputmode="numeric" maxlength="6" placeholder="e.g. 12345"></label>
+  <label class="rv-full">Review<textarea id="rvText" maxlength="300" required></textarea></label>
+  <div class="rv-row rv-full"><button class="pri" type="submit" id="rvSend">Post review</button><span id="rvCount">0 / 300</span><span id="rvMsg" role="status"></span></div>
+</form>
+<p class="sub" style="font-size:13px;margin-top:10px">One review per person: posting again replaces your earlier one.</p>
+</div>
+</aside>
+<div class="center">
 <header class="band top"><div class="wrap">
 <h1>Pollen shooter simulator</h1>
 <p class="sub">Welcome to Deflector Sim! This is a parametric simulator for debugging and designing your deflector shooter!</p>
@@ -117,7 +174,12 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 </div></main>
 
 <section class="band" style="background:var(--plane)"><div class="wrap">
-<h2>Parameters</h2>
+<div class="phead"><h2 style="margin:0">Parameters</h2>
+  <span class="seg" role="radiogroup" aria-label="Settings shown">
+    <input type="radio" name="mode" id="md1" value="basic"><label for="md1">Basic</label>
+    <input type="radio" name="mode" id="md2" value="advanced"><label for="md2">Advanced</label>
+  </span></div>
+<p class="sub" id="modeHint" style="margin:6px 0 12px"></p>
 <div class="ctl" id="ctl"></div>
 <div class="bar"><button id="bReset">Reset to defaults</button><span class="unit">Settings are remembered in this browser.</span></div>
 </div></section>
@@ -128,6 +190,7 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
   <p class="sub">Each ball pulls energy out of the rollers. Watch how far the rpm sags between back-to-back shots and how long the motors take to recover.</p>
   <div class="fig" id="f3"><canvas id="c3"></canvas></div>
   <div class="legend"><span><i style="background:var(--ink)"></i>roller 1</span><span><i style="background:#9a9a95"></i>roller 2</span><span><i style="background:rgba(255,230,0,.45)"></i>ready band (± tolerance)</span><span><i style="background:#d62828"></i>ball leaves rollers</span></div>
+  <div class="adv">
   <h2 style="margin-top:28px">Calibrate grip efficiency</h2>
   <p class="sub">Swing the deflector out of the way, shoot straight up at a known rpm and film the ball against a tape measure. Enter how high the ball's centre rises above the roller exit. It calibrates whichever ball (pollen or nectar) is selected.</p>
   <div class="cal">
@@ -136,6 +199,7 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
     <button id="calGo">Use this</button>
   </div>
   <p id="calOut" style="margin-top:10px"></p>
+  </div>
 </div>
 <div>
   <h2>Tuning map</h2>
@@ -154,46 +218,8 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
   <div id="tbl"></div>
 </div>
 </div></section>
-
-<section class="band" style="background:var(--plane)"><div class="wrap">
-<h2>How the model works, and what's a guess</h2>
-<ul class="notes">
-<li>Exit speed = grip efficiency × average wheel surface speed. The 30A wheels grow when spun: the sim adds the measured growth (5 mm in diameter at 4500 rpm) scaled with rpm², so the rim speed rises a little faster than the rpm. A speed difference between the rollers adds spin; equal speeds give none.</li>
-<li>The ball is treated as a hollow 25 g shell (a solid polyethylene ball this size would weigh about 180 g). Quadratic air drag and Magnus lift act in flight; light balls slow down a lot.</li>
-<li>Deflector and hive contacts use restitution plus Coulomb friction, so a glancing hit spins the ball up.</li>
-<li>Each wheel has its own DC motor model under a feedforward + P + I velocity loop, like your RUN_USING_ENCODER setup. The defaults are your robot's measured values from the <code>ShooterIdent</code> OpMode, averaged over both wheels: inertia 575 g·cm² per side, free speed 5914 rpm, stall torque 0.189 N·m, friction 0.0245 N·m and burst load factor 0.26. <code>shootermotor1</code> has about 70% more friction than <code>shootermotor2</code> (0.031 against 0.018 N·m). Battery voltage matters a lot near top speed: with friction, 11.5 V can only just hold 4900 rpm. Energy each ball removes from the wheels is the measured burst load factor × ball mass × wheel surface speed², from the OpMode's burst test. Until you measure it, the sim estimates it as ball kinetic energy ÷ grip efficiency (about 0.5 × grip).</li>
-<li>Feed follows your TeleOp: wait for both rollers inside tolerance, open the gate, start the intake after the gate delay, and keep pushing balls through.</li>
-<li>The hive comes from the official field STEP: pivot 111.65 cm above the tiles at the hive centre, beam tilted 30°, each cell a pentagon-section tube 52 cm wide and 37.5 cm tall running 0.24–0.54 m out along the beam, closed at the inner end and open at the outer end. The raised cell's mouth faces outward and 30° up, centred 151 cm high and 40 cm from the hive centre.</li>
-<li>The side view is a slice through the middle of the cell. Near the cell's sides the roof is lower (about 20 cm above the floor instead of 37.5 cm), so a shot that only just clears the roof here would hit it off-centre. The A-frame legs, at the ends of the cell, are drawn but don't collide. The hive base keeps robots at least 49.5 cm from the hive centre.</li>
-<li>The shooter comes from your shooter STEP. The wheel centres are 141 mm apart. At rest that leaves a 69 mm gap for a 71 mm ball (about 1 mm of squeeze per side), but with the wheels grown 5 mm at 4500 rpm the gap closes to about 64 mm (about 3.5 mm per side). Grip defaults to 0.32, back-calculated from the robot scoring at 4900 rpm from its 95 cm orbit around the Y55 aim point (138 cm from the hive centre). That's well below what the squeeze alone suggests, so measure it. When the wheels slow in a burst they also shrink and grip less. Measure grip to be sure.</li>
-<li>All shooter positions are measured from the <b>hole centre</b>: the midpoint between the two wheel axles, on the turret's axis. Each ball then leaves the wheels at its own exit point above that, where the gap between the wheels has opened to the ball's size. With wheel centres 141 mm apart, a 71 mm pollen leaves 12 mm above the hole centre and a 91 mm nectar 41 mm above it. The deflector stays put when you switch balls, so the nectar meets it sooner.</li>
-<li>The deflector is a 104 mm plate set at 76° (the angle you're running). Its hinge is 55 mm behind and 79 mm above the hole centre (67 mm above where pollen leaves; the CAD's 62 mm behind would miss the ball at 76°), which matches the robot. The hole centre is 20.8 cm above the tiles, from the 22 cm pollen exit height measured on the robot.</li>
-<li>Nectar is drawn red. It is 91 mm across, so it gets squeezed about 11 mm per side between wheels that leave a 69 mm gap at rest. It weighs 41 g. Its grip efficiency is still a guess (same as pollen): calibrate it with the nectar selected.</li>
-<li>The transfer path is drawn from your cross-section at 0.351 mm per pixel and is only for the animation. Ball-to-ball collisions are ignored.</li>
-</ul>
-</div></section>
-
-<section class="band" id="reviews"><div class="wrap">
-<div class="rv-head">
-  <div><h2>Reviews</h2><p class="sub" id="rvSub" style="margin:0">What other teams think of the sim. Scroll sideways to read them all.</p></div>
-  <div class="rv-nav" id="rvNav"><button id="rvPrev" aria-label="Previous reviews">←</button><button id="rvNext" aria-label="Next reviews">→</button></div>
 </div>
-<div class="rv-away" id="rvAway" hidden>
-  <p style="margin:0 0 6px">Reviews are collected on the Claude-hosted copy of this simulator.</p>
-  <p style="margin:0"><a href="https://claude.ai/artifact/4hZuGV7Znk4tcVEVTTAych" target="_blank" rel="noopener">Read and leave reviews there →</a></p>
 </div>
-<div id="rvLive">
-<div class="rv-track" id="rvTrack" tabindex="0" aria-label="Reviews"><div class="rv-empty">Loading reviews…</div></div>
-<h2 style="font-size:18px">Leave a review</h2>
-<form class="rv-form" id="rvForm" novalidate>
-  <label>Your name <span>(required)</span><input id="rvName" maxlength="40" required autocomplete="name"></label>
-  <label>Team number <span>(optional, leave empty to stay anonymous)</span><input id="rvTeam" inputmode="numeric" maxlength="6" placeholder="e.g. 12345"></label>
-  <label class="rv-full">Review<textarea id="rvText" maxlength="300" required></textarea></label>
-  <div class="rv-row rv-full"><button class="pri" type="submit" id="rvSend">Post review</button><span id="rvCount">0 / 300</span><span id="rvMsg" role="status"></span></div>
-</form>
-<p class="sub" style="font-size:13px;margin-top:10px">One review per person: posting again replaces your earlier one.</p>
-</div>
-</div></section>
 
 <script>
 /*SIM*/
@@ -213,11 +239,12 @@ const SL = [
   ['defPx','Pivot x from hole centre (between the wheel axles)',-200,100,1,'mm'],['defPy','Pivot height above hole centre',-50,300,1,'mm'],
   ['eDef','Bounciness (restitution)',0.1,0.95,0.01,''],['muDef','Friction',0,1,0.01,'']]],
  ['Pollen (yellow)', [
-  ['ballD','Diameter',60,80,0.5,'mm'],['ballM','Mass',10,60,0.5,'g'],['Cd','Drag coefficient',0.2,0.8,0.01,''],
-  ['eHive','Bounciness off the hive',0.1,0.9,0.01,''],['magnus','Magnus lift from spin','chk']]],
+  ['ballD','Diameter',60,80,0.5,'mm'],['ballM','Mass',10,60,0.5,'g'],['Cd','Air resistance (drag coefficient)',0.2,0.8,0.01,''],
+  ['eHive','Bounciness off the hive',0.1,0.9,0.01,'']]],
  ['Nectar (red)', [
   ['nectD','Diameter',70,110,0.5,'mm'],['nectM','Mass',10,150,0.5,'g'],
-  ['nectEta','Grip efficiency for nectar',0.2,1,0.01,'']]],
+  ['nectCd','Air resistance (drag coefficient)',0.2,0.8,0.01,''],
+  ['nectGrip','Grip efficiency, % of pollen grip',30,200,1,'%']]],
  ['Robot position', [
   ['dist','Distance, exit → aim point (TeleOp orbit distance)',20,250,1,'cm'],
   ['aimOff','Aim point from hive centre (Y55 = 43.2, Y85 = 33.0)',0,60,0.1,'cm'],['exitH','Hole centre (wheel axles) height above tiles',10,60,0.1,'cm'],
@@ -231,16 +258,23 @@ const SL = [
   ['tol','Ready tolerance',20,500,10,'rpm'],['gateDelay','Gate → intake delay',0,1,0.05,'s'],
   ['vT','Transfer speed',0.2,3,0.05,'m/s'],['nBalls','Balls loaded',1,4,1,'']]],
 ];
+const BASIC = new Set(['rpm', 'rightPct', 'defAngle', 'defLen', 'defPx', 'defPy', 'dist', 'aimOff', 'exitH', 'side', 'tol', 'gateDelay', 'nBalls']);
 const STEP = {}; SL.forEach(g => g[1].forEach(d => STEP[d[0]] = d[4]));
 const fmt = (k, v) => { const s = STEP[k]; const dec = s >= 1 ? 0 : s >= 0.1 ? 1 : s >= 0.01 ? 2 : s >= 0.001 ? 3 : 4; return (+v).toFixed(dec); };
 let P; try { P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('deflectorSim10') || '{}') }; } catch (e) { P = { ...DEFAULTS }; }
 
 // ---------- controls
-$('ctl').innerHTML = SL.map(([g, rows]) => `<fieldset><legend>${g}</legend>` + rows.map(d => d[2] === 'chk'
-  ? `<label class="chk"><input type="checkbox" id="k_${d[0]}">${d[1]}</label>`
-  : `<div class="row"><label for="r_${d[0]}">${d[1]}${d[5] ? ` <span class="unit">(${d[5]})</span>` : ''}</label>
+$('ctl').innerHTML = SL.map(([g, rows]) => `<fieldset${rows.some(d => BASIC.has(d[0])) ? '' : ' class="adv"'}><legend>${g}</legend>` + rows.map(d => d[2] === 'chk'
+  ? `<label class="chk${BASIC.has(d[0]) ? '' : ' adv'}"><input type="checkbox" id="k_${d[0]}">${d[1]}</label>`
+  : `<div class="row${BASIC.has(d[0]) ? '' : ' adv'}"><label for="r_${d[0]}">${d[1]}${d[5] ? ` <span class="unit">(${d[5]})</span>` : ''}</label>
      <input type="range" id="r_${d[0]}" min="${d[2]}" max="${d[3]}" step="${d[4]}" aria-label="${d[1]}">
      <input type="number" id="n_${d[0]}" min="${d[2]}" max="${d[3]}" step="${d[4]}" aria-label="${d[1]} value"></div>`).join('') + '</fieldset>').join('');
+let mode = 'basic'; try { mode = localStorage.getItem('deflectorSimMode') === 'advanced' ? 'advanced' : 'basic'; } catch (e) {}
+function setMode(m) { mode = m; document.body.classList.toggle('basic', m === 'basic'); document.querySelectorAll('input[name=mode]').forEach(r => r.checked = r.value === m);
+  $('modeHint').textContent = m === 'basic' ? 'Basic: the settings you design or choose. Switch to Advanced for measured values like ball mass, air resistance, grip and motor constants.' : 'Advanced: every setting, including measured real-world values.';
+  try { localStorage.setItem('deflectorSimMode', m); } catch (e) {} }
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', e => setMode(e.target.value)));
+setMode(mode);
 function syncUI() {
   document.querySelectorAll('input[name=ballk]').forEach(r => r.checked = r.value === (P.ball === 'nectar' ? 'nectar' : 'pollen'));
   SL.forEach(g => g[1].forEach(d => { const k = d[0];
@@ -387,9 +421,9 @@ function drawShooter() {
     for (let yy = -0.048 + off; yy < 0.024; yy += 0.012) { g.moveTo(X(-0.014), Y(yy)); g.lineTo(X(0.014), Y(yy)); } g.stroke(); }
   label(g, `2 × 72 mm wheels · ${Math.round(rpmOf(rl.L))} rpm`, X(0.02), Y(-0.012));
   { const hy = Y(-DR), ex = Y(Wd.exitY - ey); g.strokeStyle = C.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(0) - 7, hy); g.lineTo(X(0) + 7, hy); g.moveTo(X(0), hy - 7); g.lineTo(X(0), hy + 7); g.stroke();
-    label(g, 'hole centre (0, 0)', X(-0.02), hy + 4, 'right');
+    label(g, 'hole centre (0, 0)', X(-0.02), hy + 14, 'right');
     g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(-0.016), ex); g.lineTo(X(0.016), ex); g.stroke(); g.setLineDash([]);
-    label(g, `${Wd.kind} exits +${((Wd.exitY - Wd.holeY) * 1000).toFixed(0)} mm`, X(-0.02), ex - 4, 'right'); }
+    label(g, `${Wd.kind} exits +${((Wd.exitY - Wd.holeY) * 1000).toFixed(0)} mm`, X(-0.02), Math.min(ex - 4, hy - 8), 'right'); }
   // trace and balls near the shooter
   g.lineWidth = 2; for (const t of traces.slice(-3)) { g.strokeStyle = RC[t.res]; g.globalAlpha = 0.6; polyline(g, t.path, ey, X, Y); } g.globalAlpha = 1;
   for (const b of flying) { g.strokeStyle = C.ink; g.globalAlpha = 0.5; polyline(g, b.path, ey, X, Y); g.globalAlpha = 1; }
@@ -535,7 +569,7 @@ function table() {
     if (best) { const rp = j => map.y0 + (map.y1 - map.y0) * j / (map.ny - 1), d = map.x0 + (map.x1 - map.x0) * i / (map.nx - 1);
       rows.push([Math.round(d), Math.round((rp(best[0]) + rp(best[1])) / 2 / 10) * 10, Math.round((rp(best[1]) - rp(best[0])) / 2)]); } }
   if (!rows.length) { $('tbl').innerHTML = '<p>No distance scored in this rpm range. Try a steeper deflector or a different pivot.</p>'; return; }
-  const code = `// distance (cm) from shooter exit (turret axis) to the aim point -> roller rpm, from Deflector Sim (${map.P.ball === 'nectar' ? 'nectar' : 'pollen'})\n// aim point ${map.P.aimOff} cm from the hive centre (Y55 = 43.2)\n// deflector ${map.P.defAngle}°, grip ${map.P.ball === 'nectar' ? map.P.nectEta : map.P.eta}, hole centre ${map.P.exitH} cm up, pivot (${map.P.defPx}, ${map.P.defPy}) mm from hole centre (window ± shown in comments)\nstatic final double[][] RPM_TABLE = {\n` +
+  const code = `// distance (cm) from shooter exit (turret axis) to the aim point -> roller rpm, from Deflector Sim (${map.P.ball === 'nectar' ? 'nectar' : 'pollen'})\n// aim point ${map.P.aimOff} cm from the hive centre (Y55 = 43.2)\n// deflector ${map.P.defAngle}°, grip ${map.P.ball === 'nectar' ? (map.P.eta * map.P.nectGrip / 100).toFixed(2) : map.P.eta}, hole centre ${map.P.exitH} cm up, pivot (${map.P.defPx}, ${map.P.defPy}) mm from hole centre (window ± shown in comments)\nstatic final double[][] RPM_TABLE = {\n` +
     rows.map(r => `    {${r[0]}, ${r[1]}},   // ±${r[2]} rpm`).join('\n') + '\n};';
   $('tbl').innerHTML = `<h2 style="font-size:18px;margin-top:14px">Distance → rpm lookup for your TeleOp</h2><p class="sub">Centre of the widest scoring band at each distance. Narrow windows mean rpm droop between shots will cause misses.</p><button id="cp">Copy Java</button><pre id="code"></pre>`;
   $('code').textContent = code;
@@ -545,10 +579,12 @@ function table() {
 // ---------- calibration
 $('calGo').addEventListener('click', () => { const rpm = +$('calR').value, hc = +$('calH').value / 100;
   if (!(rpm > 0 && hc > 0)) { $('calOut').textContent = 'Enter an rpm and a rise above zero.'; return; }
-  const r = Wd.r, k = 0.5 * 1.2 * P.Cd * Math.PI * r * r / Wd.m, v = Math.sqrt((Math.exp(2 * k * hc) - 1) * 9.81 / k), eta = v / surf(rpm, P);
+  const k = Wd.k, v = Math.sqrt((Math.exp(2 * k * hc) - 1) * 9.81 / k), eta = v / surf(rpm, P);
   if (eta > 1.05) { $('calOut').textContent = `That needs ${v.toFixed(2)} m/s, faster than the roller surface (${surf(rpm, P).toFixed(2)} m/s). Check the rpm or the measurement.`; return; }
-  const gk = P.ball === 'nectar' ? 'nectEta' : 'eta'; P[gk] = Math.max(0.2, Math.min(1, +eta.toFixed(2))); syncUI(); rebuild(gk);
-  $('calOut').textContent = `Launch speed ≈ ${v.toFixed(2)} m/s (drag included) → ${P.ball === 'nectar' ? 'nectar' : 'pollen'} grip efficiency set to ${P[gk]}.`; });
+  if (P.ball === 'nectar') { P.nectGrip = Math.round(Math.max(30, Math.min(200, eta / P.eta * 100))); syncUI(); rebuild('nectGrip');
+    $('calOut').textContent = `Launch speed ≈ ${v.toFixed(2)} m/s (drag included) → nectar grip set to ${P.nectGrip}% of pollen grip (${(P.eta * P.nectGrip / 100).toFixed(2)}).`; return; }
+  P.eta = Math.max(0.2, Math.min(1, +eta.toFixed(2))); syncUI(); rebuild('eta');
+  $('calOut').textContent = `Launch speed ≈ ${v.toFixed(2)} m/s (drag included) → pollen grip efficiency set to ${P.eta}.`; });
 
 // ---------- buttons and keys
 $('bAll').addEventListener('click', () => startSeq(false));

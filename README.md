@@ -4,7 +4,9 @@ A browser simulation of #32893 turret shooter.
 
 It models two opposing 72 mm 30A wheels, the deflector, the transfer (storage → gate → star wheel → wheels) and the raised hive cell.
 
-It shoots either **pollen** (71 mm, yellow) or **nectar** (91 mm, red); pick one with the Pollen / Nectar switch. Nectar weighs 41 g; its grip is an estimate until calibrated.
+It shoots either **pollen** (71 mm, yellow) or **nectar** (91 mm, red); pick one with the Pollen / Nectar switch. Nectar weighs 41 g; its grip is set as a % of pollen grip (100% by default) and is an estimate until calibrated.
+
+The **Basic / Advanced** switch above the parameters shows only the settings you design or choose (rpm, deflector, robot position, feed) or every setting, including measured ones like mass, air resistance, grip and motor constants. On wide screens the model notes sit on the left and the reviews on the right, both always in view.
 
 Shooter positions (the deflector pivot, the height above the tiles) are measured from the **hole centre**: the midpoint between the two wheel axles. Each ball leaves the wheels at its own exit point above that: 12 mm up for pollen, 41 mm up for nectar.
 
@@ -25,7 +27,7 @@ Or open `index.html` in any browser. It's a single file with no install or serve
 | Part | Model |
 |---|---|
 | Launch | exit speed = grip efficiency × wheel surface speed; a speed difference between the wheels adds spin |
-| Ball | 71 mm, 25 g hollow shell; quadratic drag (Cd 0.47) and Magnus lift |
+| Ball | pollen 71 mm, 25 g and nectar 91 mm, 41 g; quadratic drag with a drag coefficient for each (0.47); no Magnus lift |
 | Contacts | restitution + Coulomb friction impulses, so glancing hits spin the ball |
 | Wheels | one REV HD Hex per wheel (6000 rpm free, 0.105 N·m stall) under feedforward + P velocity control; each ball removes (ball KE ÷ grip) from the wheels |
 | Feed | like our TeleOp: wait for both wheels within tolerance → open gate → intake after the gate delay |

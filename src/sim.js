@@ -5,7 +5,7 @@ const G = 9.81, RHO = 1.2;
 const DEFAULTS = {
   rpm: 4900, eta: 0.32, rightPct: 100, gear: 1, exitTilt: 0, rollerD: 72, growth: 5, wheelC: 141,
   defAngle: 76, defLen: 104, defPx: -55, defPy: 79, eDef: 0.55, muDef: 0.35,
-  ball: 'pollen', ballD: 71, ballM: 25, nectD: 91, nectM: 41, nectEta: 0.32, Cd: 0.47, magnus: 1, eHive: 0.45,
+  ball: 'pollen', ballD: 71, ballM: 25, nectD: 91, nectM: 41, nectGrip: 100, nectCd: 0.47, Cd: 0.47, eHive: 0.45,
   dist: 95, aimOff: 43.2, exitH: 20.8, side: 1,
   J: 575, motFree: 5914, motStall: 0.189, motFric: 0.0245, vbat: 12, drainK: 0.26, kP: 12, kI: 20, tol: 30, gateDelay: 0.3, vT: 1.0, nBalls: 4,
 };
@@ -13,13 +13,14 @@ const DEFAULTS = {
 function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
 
 // the ball being shot: pollen (71 mm, yellow) or nectar (91 mm, red); each has its own size, mass and grip
-function ballOf(p) { return p.ball === 'nectar' ? { kind: 'nectar', D: p.nectD, M: p.nectM, eta: p.nectEta } : { kind: 'pollen', D: p.ballD, M: p.ballM, eta: p.eta }; }
+// nectar grip is set as a percentage of pollen grip (100% = same)
+function ballOf(p) { return p.ball === 'nectar' ? { kind: 'nectar', D: p.nectD, M: p.nectM, eta: p.eta * (p.nectGrip ?? 100) / 100, Cd: p.nectCd ?? p.Cd } : { kind: 'pollen', D: p.ballD, M: p.ballM, eta: p.eta, Cd: p.Cd }; }
 // how far above the hole centre a ball of diameter D (mm) loses contact with the wheels (m): where axle-to-ball-centre = wheel radius + ball radius
 function exitRise(p, D) { const R = p.rollerD / 2 + D / 2, h = (p.wheelC || 141) / 2; return Math.sqrt(Math.max(0, R * R - h * h)) / 1000; }
 
 function makeWorld(p) {
   const bo = ballOf(p), r = bo.D / 2000, m = bo.M / 1000, holeY = p.exitH / 100;
-  const w = { p, r, m, eta: bo.eta, kind: bo.kind, I: (2 / 3) * m * r * r, k: 0.5 * RHO * p.Cd * Math.PI * r * r / m, holeY, exitY: holeY + exitRise(p, bo.D), segs: [] };
+  const w = { p, r, m, eta: bo.eta, kind: bo.kind, I: (2 / 3) * m * r * r, k: 0.5 * RHO * bo.Cd * Math.PI * r * r / m, holeY, exitY: holeY + exitRise(p, bo.D), segs: [] };
   const a = p.defAngle * Math.PI / 180, A = [p.defPx / 1000, holeY + p.defPy / 1000];
   const B = [A[0] + Math.cos(a) * p.defLen / 1000, A[1] + Math.sin(a) * p.defLen / 1000];
   w.def = { A, B };
@@ -79,10 +80,6 @@ function collide(w, b, s) {
 function step(w, b, dt) {
   if (b.done) return;
   const sp = Math.hypot(b.vx, b.vy); let ax = -w.k * sp * b.vx, ay = -G - w.k * sp * b.vy;
-  if (w.p.magnus && sp > 0.1 && Math.abs(b.om) > 1) {
-    const S = w.r * Math.abs(b.om) / sp, CL = S / (0.5 + 2 * S), f = 0.5 * RHO * CL * Math.PI * w.r * w.r * sp * sp / w.m;
-    const sg = Math.sign(b.om); ax += f * sg * -b.vy / sp; ay += f * sg * b.vx / sp;
-  }
   const py = b.y;
   b.vx += ax * dt; b.vy += ay * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.om *= 1 - 0.3 * dt; b.t += dt;
   for (const s of w.segs) collide(w, b, s);
