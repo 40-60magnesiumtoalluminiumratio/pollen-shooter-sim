@@ -22,7 +22,7 @@ Or open `index.html` in any browser. It's a single file with no install or serve
 - **Field side view:** the full flight to the hive, with predicted path, traces and results (scored, bounced out, rim, short, long).
 - **Roller speed graph:** how far the wheel rpm drops between back-to-back shots, and how long the HD Hex motors take to recover.
 - **Tuning map:** sweeps wheel rpm against distance, deflector angle or exit height. It produces a distance → rpm Java table for the TeleOp.
-- **Grip calibration:** enter a measured straight-up shot height and it sets grip efficiency.
+- **Grip calibration:** separate pollen and nectar calibrations; enter a measured straight-up shot height for each and it sets that ball's grip.
 
 ## Physics model
 
@@ -98,7 +98,8 @@ Burst at 4500 rpm (4 balls): 1.88 J per ball (load factor 0.26), lowest speed 38
 
 1. Swing the deflector out of the way and shoot straight up at a known rpm, logged from the encoders.
 2. Film in slow motion against a tape measure and read how high the ball's centre rises above the wheel exit. Average 5–10 shots.
-3. Enter the rpm and rise in "Calibrate grip efficiency".
-4. Put the deflector back. Compare where real shots land with the sim, and adjust the deflector's bounciness until they match.
+3. Enter the rpm and rise in the **Pollen** row of "Calibrate grip efficiency".
+4. Repeat with nectar and enter it in the **Nectar** row. Do this after pollen, since nectar grip is stored as a % of pollen grip.
+5. Put the deflector back. Compare where real shots land with the sim, and adjust the deflector's bounciness until they match.
 
 STEP files are git-ignored (they're 40–55 MB). Keep them in the team drive.

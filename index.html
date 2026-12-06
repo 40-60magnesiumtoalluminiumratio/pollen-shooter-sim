@@ -59,6 +59,7 @@ legend{font-weight:600;font-size:17px;padding:0 8px 0 0}
 pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-size:13px;margin:8px 0}
 .cal{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
 .cal label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+.calh{font-size:16px;margin:16px 0 8px;display:flex;align-items:center;gap:8px}.calb{width:14px;height:14px;border-radius:50%;background:#ffe600;border:1.2px solid #7a6d00;display:inline-block}.calb.nec{background:#d62828;border-color:#6e1010}.calo{margin-top:10px;min-height:1.2em}
 .notes{font-size:15px;color:var(--mute)}.notes li{margin:4px 0;max-width:80ch}
 #tip{font-size:14px;min-height:22px;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats b{font-size:18px}}
@@ -128,7 +129,7 @@ body.basic .adv{display:none!important}
 <dl class="nt">
 <dt>Roller target speed</dt><dd>The wheel speed your code asks for. Read it from encoder telemetry: rpm = ticks per second ÷ ticks per revolution × 60.</dd>
 <dt>Second roller speed</dt><dd>The other wheel's speed as a % of the first. Equal speeds give no spin; a difference spins the ball.</dd>
-<dt>Grip efficiency <span>Advanced</span></dt><dd>Ball exit speed ÷ wheel surface speed: how well the wheels grip. Set it with <b>Calibrate grip efficiency</b>: shoot straight up with the deflector out of the way, film the ball against a tape measure and enter how high it rises.</dd>
+<dt>Grip efficiency <span>Advanced</span></dt><dd>Ball exit speed ÷ wheel surface speed: how well the wheels grip. Set it with <b>Calibrate grip efficiency</b>: shoot straight up with the deflector out of the way, film the ball against a tape measure and enter how high it rises. Pollen and nectar each have their own calibration.</dd>
 <dt>Roller ÷ motor speed ratio <span>Advanced</span></dt><dd>Your gearing between motor and wheel; count the teeth. 1 = direct drive.</dd>
 <dt>Exit tilt <span>Advanced</span></dt><dd>How far the launch leans from straight up. Check with slow-motion video, or a phone level on the shooter.</dd>
 <dt>Wheel diameter at rest <span>Advanced</span></dt><dd>Measure with calipers. In Align mode you can also drag the wheels' top or bottom edge.</dd>
@@ -147,7 +148,7 @@ body.basic .adv{display:none!important}
 <dl class="nt">
 <dt>Diameter and mass</dt><dd>Calipers and a kitchen scale. Pollen is about 71 mm, nectar about 91 mm and 41 g.</dd>
 <dt>Air resistance</dt><dd>Drag coefficient: 0.47 suits a smooth sphere; holes or dimples change it. To measure, drop a ball from 3–4 m, time the fall and raise the value until the sim's fall matches.</dd>
-<dt>Nectar grip, % of pollen grip</dt><dd>100% = the same grip as pollen. A bigger ball is squeezed harder, so it may grip differently: set ball 1 to nectar and run the grip calibration.</dd>
+<dt>Nectar grip, % of pollen grip</dt><dd>100% = the same grip as pollen. A bigger ball is squeezed harder, so it may grip differently: measure it with the <b>Nectar</b> grip calibration.</dd>
 <dt>Bounciness off the hive</dt><dd>The same drop test as the deflector, on the hive's material.</dd>
 </dl>
 
@@ -262,13 +263,21 @@ body.basic .adv{display:none!important}
   <div class="legend"><span><i style="background:var(--ink)"></i>roller 1</span><span><i style="background:#9a9a95"></i>roller 2</span><span><i style="background:rgba(255,230,0,.45)"></i>ready band (± tolerance)</span><span><i style="background:#d62828"></i>ball leaves rollers</span></div>
   <div class="adv">
   <h2 style="margin-top:28px">Calibrate grip efficiency</h2>
-  <p class="sub">Swing the deflector out of the way, shoot straight up at a known rpm and film the ball against a tape measure. Enter how high the ball's centre rises above the roller exit. It calibrates the type of ball 1 in the magazine (pollen or nectar).</p>
+  <p class="sub">Swing the deflector out of the way, shoot straight up at a known rpm and film the ball against a tape measure. Enter how high the ball's centre rises above the roller exit. Do pollen first: nectar grip is stored as a % of pollen grip.</p>
+  <h3 class="calh"><i class="calb"></i>Pollen</h3>
   <div class="cal">
-    <label>Roller rpm<input type="number" id="calR" value="2000"></label>
-    <label>Measured rise (cm)<input type="number" id="calH" value="90"></label>
-    <button id="calGo">Use this</button>
+    <label>Roller rpm<input type="number" id="calRp" value="2000"></label>
+    <label>Measured rise (cm)<input type="number" id="calHp" value="90"></label>
+    <button id="calGoP">Use for pollen</button>
   </div>
-  <p id="calOut" style="margin-top:10px"></p>
+  <p id="calOutP" class="calo"></p>
+  <h3 class="calh"><i class="calb nec"></i>Nectar</h3>
+  <div class="cal">
+    <label>Roller rpm<input type="number" id="calRn" value="2000"></label>
+    <label>Measured rise (cm)<input type="number" id="calHn" value="60"></label>
+    <button id="calGoN">Use for nectar</button>
+  </div>
+  <p id="calOutN" class="calo"></p>
   </div>
 </div>
 <div>
@@ -902,15 +911,21 @@ function table() {
   $('cp').addEventListener('click', async () => { try { await navigator.clipboard.writeText(code); $('cp').textContent = 'Copied'; } catch (e) { $('cp').textContent = 'Select the text below to copy'; } });
 }
 
-// ---------- calibration
-$('calGo').addEventListener('click', () => { const rpm = +$('calR').value, hc = +$('calH').value / 100;
-  if (!(rpm > 0 && hc > 0)) { $('calOut').textContent = 'Enter an rpm and a rise above zero.'; return; }
-  const k = Wd.k, v = Math.sqrt((Math.exp(2 * k * hc) - 1) * 9.81 / k), eta = v / surf(rpm, P);
-  if (eta > 1.05) { $('calOut').textContent = `That needs ${v.toFixed(2)} m/s, faster than the roller surface (${surf(rpm, P).toFixed(2)} m/s). Check the rpm or the measurement.`; return; }
-  if (P.ball === 'nectar') { P.nectGrip = Math.round(Math.max(30, Math.min(200, eta / P.eta * 100))); syncUI(); rebuild('nectGrip');
-    $('calOut').textContent = `Launch speed ≈ ${v.toFixed(2)} m/s (drag included) → nectar grip set to ${P.nectGrip}% of pollen grip (${(P.eta * P.nectGrip / 100).toFixed(2)}).`; return; }
-  P.eta = Math.max(0.2, Math.min(1, +eta.toFixed(2))); syncUI(); rebuild('eta');
-  $('calOut').textContent = `Launch speed ≈ ${v.toFixed(2)} m/s (drag included) → pollen grip efficiency set to ${P.eta}.`; });
+// ---------- calibration (separate for pollen and nectar; each uses its own ball's drag)
+function calSpeed(kind, rpm, hc) { const k = Wk[kind].k; return Math.sqrt((Math.exp(2 * k * hc) - 1) * 9.81 / k); }
+function calRead(kind, out) { const sfx = kind === 'nectar' ? 'n' : 'p', rpm = +$('calR' + sfx).value, hc = +$('calH' + sfx).value / 100;
+  if (!(rpm > 0 && hc > 0)) { $(out).textContent = 'Enter an rpm and a rise above zero.'; return null; }
+  const v = calSpeed(kind, rpm, hc), eta = v / surf(rpm, P);
+  if (eta > 1.05) { $(out).textContent = `That needs ${v.toFixed(2)} m/s, faster than the roller surface (${surf(rpm, P).toFixed(2)} m/s). Check the rpm or the measurement.`; return null; }
+  return { v, eta }; }
+$('calGoP').addEventListener('click', () => { const r = calRead('pollen', 'calOutP'); if (!r) return;
+  P.eta = Math.max(0.2, Math.min(1, +r.eta.toFixed(2))); syncUI(); rebuild('eta');
+  const nNote = P.nectGrip !== 100 ? ` Nectar grip is still ${P.nectGrip}% of pollen (now ${(P.eta * P.nectGrip / 100).toFixed(2)}): re-run the nectar calibration if you measured it.` : '';
+  $('calOutP').textContent = `Launch speed ≈ ${r.v.toFixed(2)} m/s (drag included) → pollen grip efficiency set to ${P.eta}.${nNote}`; });
+$('calGoN').addEventListener('click', () => { const r = calRead('nectar', 'calOutN'); if (!r) return;
+  const raw = r.eta / P.eta * 100; P.nectGrip = Math.round(Math.max(30, Math.min(200, raw))); syncUI(); rebuild('nectGrip');
+  const clip = Math.round(raw) !== P.nectGrip ? ` (limited to 30–200%; measured ${Math.round(raw)}%: check pollen grip first)` : '';
+  $('calOutN').textContent = `Launch speed ≈ ${r.v.toFixed(2)} m/s (drag included) → nectar grip ${(P.eta * P.nectGrip / 100).toFixed(2)}, set to ${P.nectGrip}% of pollen grip (${P.eta})${clip}.`; });
 
 // ---------- buttons and keys
 $('bAll').addEventListener('click', () => startSeq(false));
