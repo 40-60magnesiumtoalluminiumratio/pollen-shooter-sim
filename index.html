@@ -143,7 +143,7 @@ body.basic .adv{display:none!important}
 .tbar #tPollen[aria-pressed=false] img{filter:grayscale(1);opacity:.55}
 :root.bg-still .numwall::before{animation-play-state:paused}
 .hive{position:absolute;bottom:0;width:440px;max-width:100%;pointer-events:none;color:var(--mute)}
-.hive.inflow{position:relative;margin:28px 0 calc(-1 * clamp(18px,3vw,40px));left:auto!important}
+.hive.inflow{position:relative;margin:28px 0 calc(-1 * clamp(18px,3vw,40px)) auto;right:auto!important}
 .hive-svg{display:block;width:100%;height:auto;overflow:visible;fill:none;stroke:light-dark(#8a8a85,#c9c9c4);stroke-width:2}
 .hive-svg .hv-cell{fill:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.07))}.hive-svg .hv-raised{fill:rgba(255,230,0,.22)}
 .hive-svg .hv-mouth{stroke:var(--yel);stroke-dasharray:3 3}.hive-svg .hv-plank{stroke:var(--ink);stroke-width:3}
@@ -1210,11 +1210,15 @@ load();
     const w = wDeg * Math.PI / 180, ux = Math.cos(phi * Math.PI / 180), uy = Math.sin(phi * Math.PI / 180);
     for (const b of balls) if (b.cell != null) { const rx = b.x - (hr.left + HP[0] * hk), ry = b.y - (hr.top + HP[1] * hk);
       b.cell = null; b.vx = -w * ry - 260 * ux; b.vy = w * rx - 260 * uy; } }
-  function placeHive() { if (!hive) return; const sec = document.getElementById('paramBand'), wrap = sec.querySelector('.wrap');
-    const gutter = wrap.getBoundingClientRect().left - sec.getBoundingClientRect().left;
-    if (gutter >= 470) { if (hive.parentNode !== sec) sec.append(hive); hive.classList.remove('inflow'); hive.style.left = Math.round((gutter - 440) / 2) + 'px'; }
-    else { if (hive.parentNode !== wrap) wrap.append(hive); hive.classList.add('inflow'); hive.style.left = ''; } }
+  // the hive sits in the empty space right of the parameter columns when it fits, otherwise below them on the right
+  function placeHive() { if (!hive) return; const sec = document.getElementById('paramBand'), wrap = sec.querySelector('.wrap'), sr = sec.getBoundingClientRect();
+    let right = 0; for (const el of [...document.querySelectorAll('#ctl > *'), wrap.querySelector('.phead'), wrap.querySelector('.bar')]) {
+      if (!el) continue; const r = el.getBoundingClientRect(); if (r.width) right = Math.max(right, el.classList.contains('phead') ? r.left + 340 : r.right); }
+    const room = sr.right - right;
+    if (room >= 480) { if (hive.parentNode !== sec) sec.append(hive); hive.classList.remove('inflow'); hive.style.right = Math.round((room - 440) / 2) + 'px'; }
+    else { if (hive.parentNode !== wrap) wrap.append(hive); hive.classList.add('inflow'); hive.style.right = ''; } }
   placeHive(); addEventListener('resize', placeHive);
+  if (window.ResizeObserver) { const ro = new ResizeObserver(placeHive); ro.observe(document.getElementById('ctl')); }
 
   // ---- pointer: grab and throw, or shove with a moving cursor
   let px = -1e4, py = -1e4, pvx = 0, pvy = 0, pt = 0;
