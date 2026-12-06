@@ -131,8 +131,8 @@ body.basic .adv{display:none!important}
   <div class="rv-nav" id="rvNav"><button id="rvPrev" aria-label="Previous reviews">←</button><button id="rvNext" aria-label="Next reviews">→</button></div>
 </div>
 <div class="rv-away" id="rvAway" hidden>
-  <p style="margin:0 0 6px">Reviews are collected on the Claude-hosted copy of this simulator.</p>
-  <p style="margin:0"><a href="https://claude.ai/artifact/4hZuGV7Znk4tcVEVTTAych" target="_blank" rel="noopener">Read and leave reviews there →</a></p>
+  <p style="margin:0 0 6px" id="rvAwayMsg">Reviews are collected on the GitHub version of this simulator.</p>
+  <p style="margin:0"><a href="https://40-60magnesiumtoalluminiumratio.github.io/pollen-shooter-sim/#reviews" target="_blank" rel="noopener">Read and leave reviews there →</a></p>
 </div>
 <div id="rvLive">
 <div class="rv-track" id="rvTrack" tabindex="0" aria-label="Reviews"><div class="rv-empty">Loading reviews…</div></div>
@@ -141,9 +141,9 @@ body.basic .adv{display:none!important}
   <label>Your name <span>(required)</span><input id="rvName" maxlength="40" required autocomplete="name"></label>
   <label>Team number <span>(optional, leave empty to stay anonymous)</span><input id="rvTeam" inputmode="numeric" maxlength="6" placeholder="e.g. 12345"></label>
   <label class="rv-full">Review<textarea id="rvText" maxlength="300" required></textarea></label>
-  <div class="rv-row rv-full"><button class="pri" type="submit" id="rvSend">Post review</button><span id="rvCount">0 / 300</span><span id="rvMsg" role="status"></span></div>
+  <div class="rv-row rv-full"><button class="pri" type="submit" id="rvSend">Post on GitHub</button><span id="rvCount">0 / 300</span><span id="rvMsg" role="status"></span></div>
 </form>
-<p class="sub" style="font-size:13px;margin-top:10px">One review per person: posting again replaces your earlier one.</p>
+<p class="sub" style="font-size:13px;margin-top:10px">Posting opens GitHub with your review filled in: press <b>Create</b> there to publish it (a free GitHub account is needed). It shows up here within a few minutes.</p>
 </div>
 </aside>
 <div class="center">
@@ -776,63 +776,67 @@ new ResizeObserver(() => drawMap()).observe($('f4'));
 <script>
 (() => {
 const $ = id => document.getElementById(id), MAX = 300;
-// Off Claude (GitHub Pages, a local file) there is no review storage: point to the Claude-hosted page instead.
-const onClaude = typeof window.claude !== 'undefined' && typeof window.claude.use === 'function';
-const away = !onClaude && (/\.github\.io$/.test(location.hostname) || location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
-if (away) { $('rvLive').hidden = true; $('rvNav').style.display = 'none'; $('rvSub').textContent = 'What other teams think of the sim.'; $('rvAway').hidden = false; return; }
-const track = $('rvTrack'), form = $('rvForm'), nameI = $('rvName'), teamI = $('rvTeam'), textI = $('rvText'), msg = $('rvMsg'), send = $('rvSend');
-let db = null, me = null, isOwner = false, rows = [];
+const REPO = '40-60magnesiumtoalluminiumratio/pollen-shooter-sim';
+const track = $('rvTrack'), form = $('rvForm'), nameI = $('rvName'), teamI = $('rvTeam'), textI = $('rvText'), msg = $('rvMsg');
+// The Claude-hosted copy cannot reach GitHub (its pages may not call other sites), so it points to the GitHub site instead.
+function away(why) { $('rvLive').hidden = true; $('rvNav').style.display = 'none'; $('rvSub').textContent = 'What other teams think of the sim.';
+  if (why) $('rvAwayMsg').textContent = why; $('rvAway').hidden = false; }
+if (typeof window.claude !== 'undefined') { away(); return; }
 const say = (t, bad) => { msg.textContent = t; msg.style.color = bad ? '#d62828' : ''; };
 const upd = () => { $('rvCount').textContent = `${textI.value.length} / ${MAX}`; };
 textI.addEventListener('input', upd);
 teamI.addEventListener('input', () => { teamI.value = teamI.value.replace(/\D/g, ''); });
 $('rvPrev').addEventListener('click', () => track.scrollBy({ left: -track.clientWidth * 0.9 }));
 $('rvNext').addEventListener('click', () => track.scrollBy({ left: track.clientWidth * 0.9 }));
+track.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') $('rvPrev').click(); if (e.key === 'ArrowRight') $('rvNext').click(); });
 const fmt = ts => { try { return new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
-function render() {
+// issue forms render as "### Label\n\nvalue"; "_No response_" means empty
+function field(body, label) { const m = String(body || '').match(new RegExp('###\\s*' + label + '[^\\n]*\\n+([\\s\\S]*?)(?=\\n###\\s|$)', 'i'));
+  const v = m ? m[1].trim() : ''; return v === '_No response_' ? '' : v; }
+function render(rows, note) {
   track.replaceChildren();
-  if (!rows.length) { const e = document.createElement('div'); e.className = 'rv-empty'; e.textContent = db ? 'No reviews yet. Be the first!' : 'Reviews could not be loaded here.'; track.append(e); return; }
+  if (!rows.length) { const e = document.createElement('div'); e.className = 'rv-empty'; e.textContent = note || 'No reviews yet. Be the first!'; track.append(e); return; }
   for (const r of rows) {
     const c = document.createElement('article'); c.className = 'rv-card';
-    const who = document.createElement('div'); who.className = 'rv-who'; who.textContent = String(r.name || 'Someone');
-    const team = document.createElement('div'); team.className = 'rv-team'; team.textContent = r.team ? `Team ${String(r.team)}` : 'Anonymous team';
-    const p = document.createElement('p'); p.textContent = String(r.text || '').slice(0, MAX);
+    const who = document.createElement('div'); who.className = 'rv-who'; who.textContent = r.name || 'Someone';
+    const team = document.createElement('div'); team.className = 'rv-team'; team.textContent = r.team ? `Team ${r.team}` : 'Anonymous team';
+    const p = document.createElement('p'); p.textContent = r.text.length > MAX ? r.text.slice(0, MAX - 1) + '…' : r.text;
     const f = document.createElement('div'); f.className = 'rv-foot';
-    const d = document.createElement('span'); d.textContent = r.ts ? fmt(r.ts) : ''; f.append(d);
-    if (db && (r.id === me || isOwner)) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Delete';
-      b.addEventListener('click', async () => { if (!confirm('Delete this review?')) return; try { await db.doc('reviews/' + r.id).delete(); } catch { say('Could not delete that review.', true); } }); f.append(b); }
+    const d = document.createElement('span'); d.textContent = fmt(r.ts); f.append(d);
+    if (/^https:\/\/github\.com\//.test(r.url)) { const a = document.createElement('a'); a.href = r.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'on GitHub'; a.style.color = 'inherit'; f.append(a); }
     c.append(who, team, p, f); track.append(c);
   }
 }
-form.addEventListener('submit', async e => {
+async function load() {
+  let cached = null; try { cached = JSON.parse(sessionStorage.getItem('rvCache') || 'null'); } catch {}
+  if (cached && Date.now() - cached.t < 120000) { render(cached.rows); return; }
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/issues?state=open&per_page=100&sort=created&direction=desc`, { headers: { Accept: 'application/vnd.github+json' } });
+    if (!res.ok) throw new Error(res.status === 403 ? 'rate' : 'http');
+    const list = await res.json();
+    const rows = list.filter(i => !i.pull_request && ((i.labels || []).some(l => l.name === 'review') || /^review\b/i.test(i.title || '')))
+      .map(i => ({ name: field(i.body, 'Your name').slice(0, 40), team: field(i.body, 'Team number').replace(/\D/g, '').slice(0, 6), text: field(i.body, 'Review'), ts: i.created_at, url: i.html_url }))
+      .filter(r => r.text);
+    try { sessionStorage.setItem('rvCache', JSON.stringify({ t: Date.now(), rows })); } catch {}
+    render(rows);
+  } catch (e) {
+    render([], e.message === 'rate' ? 'GitHub is limiting requests right now. Reviews will load again in a little while.' : 'Reviews could not be loaded. Check your connection and reload.');
+  }
+}
+form.addEventListener('submit', e => {
   e.preventDefault();
   const name = nameI.value.trim(), team = teamI.value.trim(), text = textI.value.trim();
   if (!name) { say('Please enter your name.', true); nameI.focus(); return; }
   if (!text) { say('Please write a review.', true); textI.focus(); return; }
   if (text.length > MAX) { say(`Keep it to ${MAX} characters.`, true); return; }
-  if (!db || !me) { say('Reviews can only be posted when you are signed in to Claude.', true); return; }
-  send.disabled = true; say('Posting…');
-  try { await db.doc('reviews/' + me).set({ name: name.slice(0, 40), team: team.slice(0, 6), text, ts: Date.now() });
-    textI.value = ''; upd(); say('Thanks! Your review is posted.'); }
-  catch { say('Could not post your review. You may only have view access to this page.', true); }
-  finally { send.disabled = false; }
+  const q = new URLSearchParams({ template: 'review.yml', title: `Review: ${name}${team ? ' (team ' + team + ')' : ''}`, name, team, review: text });
+  const url = `https://github.com/${REPO}/issues/new?${q}`;
+  const w = window.open(url, '_blank');
+  if (w) w.opener = null; else location.href = url;
+  say('GitHub opened with your review filled in. Press Create there to publish it.');
+  try { sessionStorage.removeItem('rvCache'); } catch {}
 });
-(async () => {
-  const timer = setTimeout(() => { if (!rows.length) render(); }, 10000);
-  try {
-    const [d, u] = await Promise.all([claude.use('db'), claude.use('user')]);
-    db = d; if (u) { try { me = await u.id(); } catch {} try { isOwner = (await u.isOwner()) ?? false; } catch {} }
-    if (!db) { clearTimeout(timer); render(); return; }
-    db.collection('reviews').onSnapshot(snap => {
-      clearTimeout(timer);
-      const list = snap && (snap.docs || snap) || [];
-      rows = Array.from(list).map(x => { const v = typeof x.data === 'function' ? x.data() : (x.data || x); return { ...v, id: x.id ?? v.id }; })
-        .filter(r => r && r.text).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-      const mine = rows.find(r => r.id === me); if (mine && !nameI.value) { nameI.value = mine.name || ''; teamI.value = mine.team || ''; }
-      render();
-    }, () => { clearTimeout(timer); render(); });
-  } catch { clearTimeout(timer); render(); }
-})();
+load();
 })();
 </script>
 </body>
