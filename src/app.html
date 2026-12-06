@@ -818,8 +818,11 @@ const fmt = ts => { try { return new Date(ts).toLocaleDateString(undefined, { da
 const clean = list => (Array.isArray(list) ? list : []).filter(r => r && typeof r === 'object' && typeof r.text === 'string' && r.text.trim())
   .map(r => ({ name: String(r.name || '').slice(0, 40), team: String(r.team || '').replace(/\D/g, '').slice(0, 6), text: String(r.text).trim().slice(0, MAX), ts: +r.ts || 0 }))
   .sort((a, b) => b.ts - a.ts);
-async function fetchAll() { const res = await fetch(`${API}/latest`, { headers: { 'X-Bin-Meta': 'false' }, cache: 'no-store' });
-  if (!res.ok) throw new Error(res.status === 429 ? 'rate' : 'http'); const d = await res.json(); return clean(d && d.reviews); }
+async function why(res) { let m = ''; try { const j = await res.json(); m = j && j.message ? String(j.message).slice(0, 160) : ''; } catch (e) {} return `${res.status}${m ? ': ' + m : ''}`; }
+async function fetchAll() { const h = { 'X-Bin-Meta': 'false' }; if (WKEY) h['X-Access-Key'] = WKEY;
+  const res = await fetch(`${API}/latest`, { headers: h, cache: 'no-store' });
+  if (!res.ok) { const e = new Error(res.status === 429 ? 'rate' : 'read'); e.detail = 'reading the reviews failed, ' + await why(res); throw e; }
+  const d = await res.json(); return clean(d && d.reviews); }
 function render(rows, note) {
   track.replaceChildren();
   if (!rows.length) { const e = document.createElement('div'); e.className = 'rv-empty'; e.textContent = note || 'No reviews yet. Be the first!'; track.append(e); return; }
@@ -835,7 +838,7 @@ function render(rows, note) {
 }
 async function load() {
   try { render(await fetchAll()); }
-  catch (e) { render([], e.message === 'rate' ? 'Too many requests right now. Reviews will load again in a little while.' : 'Reviews could not be loaded. Check your connection and reload.'); }
+  catch (e) { render([], e.message === 'rate' ? 'Too many requests right now. Reviews will load again in a little while.' : `Reviews could not be loaded (${e.detail || 'no connection to jsonbin.io'}).`); }
 }
 form.addEventListener('submit', async e => {
   e.preventDefault();
@@ -849,9 +852,9 @@ form.addEventListener('submit', async e => {
     const all = await fetchAll();   // read the latest list, add this one, write it back
     all.unshift({ name: name.slice(0, 40), team: team.slice(0, 6), text, ts: Date.now() });
     const res = await fetch(API, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Access-Key': WKEY }, body: JSON.stringify({ reviews: all.slice(0, KEEP) }) });
-    if (!res.ok) throw new Error('put');
+    if (!res.ok) { const e = new Error('put'); e.detail = 'saving the review failed, ' + await why(res); throw e; }
     textI.value = ''; upd(); say('Thanks! Your review is posted.'); render(clean(all));
-  } catch (err) { say('Could not post your review. Please try again in a minute.', true); }
+  } catch (err) { say(`Could not post your review (${err.detail || (err.message === 'rate' ? 'too many requests' : 'no connection to jsonbin.io')}).`, true); }
   finally { send.disabled = false; }
 });
 load();
