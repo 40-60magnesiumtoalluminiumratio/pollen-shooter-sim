@@ -64,6 +64,25 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 @media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats b{font-size:18px}}
 @media(max-width:900px){.stage,.lower{grid-template-columns:minmax(0,1fr)}#f1{aspect-ratio:auto;min-height:380px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+.rv-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px}
+.rv-nav{display:flex;gap:8px}.rv-nav button{min-width:44px;padding:0 12px}
+.rv-track{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:4px 2px 14px;margin:10px 0 18px}
+.rv-card{flex:0 0 clamp(240px,28vw,320px);scroll-snap-align:start;background:var(--plane);border-radius:4px;border-top:3px solid var(--yel);padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.rv-card p{margin:0;font-size:15px;overflow-wrap:anywhere;white-space:pre-wrap}
+.rv-who{font-weight:600;overflow-wrap:anywhere}.rv-team{font-size:13px;color:var(--mute)}
+.rv-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute)}
+.rv-foot button{min-height:32px;font-size:13px;padding:0 10px}
+.rv-empty{color:var(--mute);padding:20px 0}
+.rv-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;max-width:900px}
+.rv-form label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.rv-form input,.rv-form textarea{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);width:100%}
+.rv-form textarea{resize:vertical;min-height:90px}
+.rv-full{grid-column:1/-1}
+.rv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#rvCount{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+#rvMsg{font-size:14px}
+.rv-away{background:var(--plane);border-radius:4px;border-top:3px solid var(--yel);padding:16px 18px;max-width:640px;margin:12px 0}
+.rv-away a{color:var(--ink);font-weight:600}
 </style>
 </head>
 <body>
@@ -146,6 +165,28 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 <li>The deflector is a 104 mm plate set at 76° (the angle you're running). The sim puts its hinge 55 mm behind and 67 mm above the exit point (the CAD's 62 mm would miss the ball at 76°), which matches the robot. The exit point is where the ball leaves the wheels, 12 mm above the wheel axles, on the turret's axis. Exit height above the tiles is 22 cm, measured on the robot.</li>
 <li>The transfer path is drawn from your cross-section at 0.351 mm per pixel and is only for the animation. Ball-to-ball collisions are ignored.</li>
 </ul>
+</div></section>
+
+<section class="band" id="reviews"><div class="wrap">
+<div class="rv-head">
+  <div><h2>Reviews</h2><p class="sub" id="rvSub" style="margin:0">What other teams think of the sim. Scroll sideways to read them all.</p></div>
+  <div class="rv-nav" id="rvNav"><button id="rvPrev" aria-label="Previous reviews">←</button><button id="rvNext" aria-label="Next reviews">→</button></div>
+</div>
+<div class="rv-away" id="rvAway" hidden>
+  <p style="margin:0 0 6px">Reviews are collected on the Claude-hosted copy of this simulator.</p>
+  <p style="margin:0"><a href="https://claude.ai/artifact/4hZuGV7Znk4tcVEVTTAych" target="_blank" rel="noopener">Read and leave reviews there →</a></p>
+</div>
+<div id="rvLive">
+<div class="rv-track" id="rvTrack" tabindex="0" aria-label="Reviews"><div class="rv-empty">Loading reviews…</div></div>
+<h2 style="font-size:18px">Leave a review</h2>
+<form class="rv-form" id="rvForm" novalidate>
+  <label>Your name <span>(required)</span><input id="rvName" maxlength="40" required autocomplete="name"></label>
+  <label>Team number <span>(optional, leave empty to stay anonymous)</span><input id="rvTeam" inputmode="numeric" maxlength="6" placeholder="e.g. 12345"></label>
+  <label class="rv-full">Review<textarea id="rvText" maxlength="200" required></textarea></label>
+  <div class="rv-row rv-full"><button class="pri" type="submit" id="rvSend">Post review</button><span id="rvCount">0 / 200</span><span id="rvMsg" role="status"></span></div>
+</form>
+<p class="sub" style="font-size:13px;margin-top:10px">One review per person: posting again replaces your earlier one.</p>
+</div>
 </div></section>
 
 <script>
@@ -520,6 +561,68 @@ requestAnimationFrame(frame);
 setTimeout(() => startSeq(false), 900);
 new ResizeObserver(() => drawMap()).observe($('f4'));
 }
+</script>
+<script>
+(() => {
+const $ = id => document.getElementById(id), MAX = 200;
+// Off Claude (GitHub Pages, a local file) there is no review storage: point to the Claude-hosted page instead.
+const onClaude = typeof window.claude !== 'undefined' && typeof window.claude.use === 'function';
+const away = !onClaude && (/\.github\.io$/.test(location.hostname) || location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
+if (away) { $('rvLive').hidden = true; $('rvNav').style.display = 'none'; $('rvSub').textContent = 'What other teams think of the sim.'; $('rvAway').hidden = false; return; }
+const track = $('rvTrack'), form = $('rvForm'), nameI = $('rvName'), teamI = $('rvTeam'), textI = $('rvText'), msg = $('rvMsg'), send = $('rvSend');
+let db = null, me = null, isOwner = false, rows = [];
+const say = (t, bad) => { msg.textContent = t; msg.style.color = bad ? '#d62828' : ''; };
+const upd = () => { $('rvCount').textContent = `${textI.value.length} / ${MAX}`; };
+textI.addEventListener('input', upd);
+teamI.addEventListener('input', () => { teamI.value = teamI.value.replace(/\D/g, ''); });
+$('rvPrev').addEventListener('click', () => track.scrollBy({ left: -track.clientWidth * 0.9 }));
+$('rvNext').addEventListener('click', () => track.scrollBy({ left: track.clientWidth * 0.9 }));
+const fmt = ts => { try { return new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
+function render() {
+  track.replaceChildren();
+  if (!rows.length) { const e = document.createElement('div'); e.className = 'rv-empty'; e.textContent = db ? 'No reviews yet. Be the first!' : 'Reviews could not be loaded here.'; track.append(e); return; }
+  for (const r of rows) {
+    const c = document.createElement('article'); c.className = 'rv-card';
+    const who = document.createElement('div'); who.className = 'rv-who'; who.textContent = String(r.name || 'Someone');
+    const team = document.createElement('div'); team.className = 'rv-team'; team.textContent = r.team ? `Team ${String(r.team)}` : 'Anonymous team';
+    const p = document.createElement('p'); p.textContent = String(r.text || '').slice(0, MAX);
+    const f = document.createElement('div'); f.className = 'rv-foot';
+    const d = document.createElement('span'); d.textContent = r.ts ? fmt(r.ts) : ''; f.append(d);
+    if (db && (r.id === me || isOwner)) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Delete';
+      b.addEventListener('click', async () => { if (!confirm('Delete this review?')) return; try { await db.doc('reviews/' + r.id).delete(); } catch { say('Could not delete that review.', true); } }); f.append(b); }
+    c.append(who, team, p, f); track.append(c);
+  }
+}
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = nameI.value.trim(), team = teamI.value.trim(), text = textI.value.trim();
+  if (!name) { say('Please enter your name.', true); nameI.focus(); return; }
+  if (!text) { say('Please write a review.', true); textI.focus(); return; }
+  if (text.length > MAX) { say(`Keep it to ${MAX} characters.`, true); return; }
+  if (!db || !me) { say('Reviews can only be posted when you are signed in to Claude.', true); return; }
+  send.disabled = true; say('Posting…');
+  try { await db.doc('reviews/' + me).set({ name: name.slice(0, 40), team: team.slice(0, 6), text, ts: Date.now() });
+    textI.value = ''; upd(); say('Thanks! Your review is posted.'); }
+  catch { say('Could not post your review. You may only have view access to this page.', true); }
+  finally { send.disabled = false; }
+});
+(async () => {
+  const timer = setTimeout(() => { if (!rows.length) render(); }, 10000);
+  try {
+    const [d, u] = await Promise.all([claude.use('db'), claude.use('user')]);
+    db = d; if (u) { try { me = await u.id(); } catch {} try { isOwner = (await u.isOwner()) ?? false; } catch {} }
+    if (!db) { clearTimeout(timer); render(); return; }
+    db.collection('reviews').onSnapshot(snap => {
+      clearTimeout(timer);
+      const list = snap && (snap.docs || snap) || [];
+      rows = Array.from(list).map(x => { const v = typeof x.data === 'function' ? x.data() : (x.data || x); return { ...v, id: x.id ?? v.id }; })
+        .filter(r => r && r.text).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      const mine = rows.find(r => r.id === me); if (mine && !nameI.value) { nameI.value = mine.name || ''; teamI.value = mine.team || ''; }
+      render();
+    }, () => { clearTimeout(timer); render(); });
+  } catch { clearTimeout(timer); render(); }
+})();
+})();
 </script>
 </body>
 </html>
