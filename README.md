@@ -4,7 +4,7 @@ A browser simulation of #32893 turret shooter.
 
 It models two opposing 72 mm 30A wheels, the deflector, the transfer (storage → gate → star wheel → wheels) and the raised hive cell.
 
-It shoots either **pollen** (71 mm, yellow) or **nectar** (91 mm, red); pick one with the Pollen / Nectar switch. Nectar's mass (41 g) and grip are estimates until measured.
+It shoots either **pollen** (71 mm, yellow) or **nectar** (91 mm, red); pick one with the Pollen / Nectar switch. Nectar weighs 41 g; its grip is an estimate until calibrated.
 
 Shooter positions (the deflector pivot, the height above the tiles) are measured from the **hole centre**: the midpoint between the two wheel axles. Each ball leaves the wheels at its own exit point above that: 12 mm up for pollen, 41 mm up for nectar.
 

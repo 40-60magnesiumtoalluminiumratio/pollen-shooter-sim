@@ -168,7 +168,7 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 <li>The shooter comes from your shooter STEP. The wheel centres are 141 mm apart. At rest that leaves a 69 mm gap for a 71 mm ball (about 1 mm of squeeze per side), but with the wheels grown 5 mm at 4500 rpm the gap closes to about 64 mm (about 3.5 mm per side). Grip defaults to 0.32, back-calculated from the robot scoring at 4900 rpm from its 95 cm orbit around the Y55 aim point (138 cm from the hive centre). That's well below what the squeeze alone suggests, so measure it. When the wheels slow in a burst they also shrink and grip less. Measure grip to be sure.</li>
 <li>All shooter positions are measured from the <b>hole centre</b>: the midpoint between the two wheel axles, on the turret's axis. Each ball then leaves the wheels at its own exit point above that, where the gap between the wheels has opened to the ball's size. With wheel centres 141 mm apart, a 71 mm pollen leaves 12 mm above the hole centre and a 91 mm nectar 41 mm above it. The deflector stays put when you switch balls, so the nectar meets it sooner.</li>
 <li>The deflector is a 104 mm plate set at 76° (the angle you're running). Its hinge is 55 mm behind and 79 mm above the hole centre (67 mm above where pollen leaves; the CAD's 62 mm behind would miss the ball at 76°), which matches the robot. The hole centre is 20.8 cm above the tiles, from the 22 cm pollen exit height measured on the robot.</li>
-<li>Nectar is drawn red. It is 91 mm across, so it gets squeezed about 11 mm per side between wheels that leave a 69 mm gap at rest. Its mass (41 g, scaled from pollen by surface area) and grip efficiency (same as pollen) are guesses: weigh a nectar and calibrate its grip with the nectar selected.</li>
+<li>Nectar is drawn red. It is 91 mm across, so it gets squeezed about 11 mm per side between wheels that leave a 69 mm gap at rest. It weighs 41 g. Its grip efficiency is still a guess (same as pollen): calibrate it with the nectar selected.</li>
 <li>The transfer path is drawn from your cross-section at 0.351 mm per pixel and is only for the animation. Ball-to-ball collisions are ignored.</li>
 </ul>
 </div></section>
@@ -216,7 +216,7 @@ const SL = [
   ['ballD','Diameter',60,80,0.5,'mm'],['ballM','Mass',10,60,0.5,'g'],['Cd','Drag coefficient',0.2,0.8,0.01,''],
   ['eHive','Bounciness off the hive',0.1,0.9,0.01,''],['magnus','Magnus lift from spin','chk']]],
  ['Nectar (red)', [
-  ['nectD','Diameter',70,110,0.5,'mm'],['nectM','Mass (estimate, weigh one)',10,150,0.5,'g'],
+  ['nectD','Diameter',70,110,0.5,'mm'],['nectM','Mass',10,150,0.5,'g'],
   ['nectEta','Grip efficiency for nectar',0.2,1,0.01,'']]],
  ['Robot position', [
   ['dist','Distance, exit → aim point (TeleOp orbit distance)',20,250,1,'cm'],
