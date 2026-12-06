@@ -142,9 +142,9 @@ body.basic .adv{display:none!important}
 .tbar button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .tbar #tPollen[aria-pressed=false] img{filter:grayscale(1);opacity:.55}
 :root.bg-still .numwall::before{animation-play-state:paused}
-.hive{position:absolute;bottom:0;width:220px;pointer-events:none;color:var(--mute)}
+.hive{position:absolute;bottom:0;width:440px;max-width:100%;pointer-events:none;color:var(--mute)}
 .hive.inflow{position:relative;margin:28px 0 calc(-1 * clamp(18px,3vw,40px));left:auto!important}
-.hive-svg{display:block;fill:none;stroke:light-dark(#8a8a85,#c9c9c4);stroke-width:2}
+.hive-svg{display:block;width:100%;height:auto;overflow:visible;fill:none;stroke:light-dark(#8a8a85,#c9c9c4);stroke-width:2}
 .hive-svg .hv-cell{fill:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.07))}.hive-svg .hv-raised{fill:rgba(255,230,0,.22)}
 .hive-svg .hv-mouth{stroke:var(--yel);stroke-dasharray:3 3}.hive-svg .hv-plank{stroke:var(--ink);stroke-width:3}
 .hive-svg .hv-box{fill:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.1))}.hive-svg .hv-foot{fill:var(--ink);stroke:none}.hive-svg .hv-pivot{fill:var(--ink);stroke:none}
@@ -302,15 +302,18 @@ body.basic .adv{display:none!important}
 <div class="ctl" id="ctl"></div>
 <div class="bar"><button id="bReset">Reset to defaults</button><span class="unit">Settings are remembered in this browser.</span></div>
 </div>
-<div class="hive" id="hive" aria-hidden="true"><div class="hive-score" id="hiveScore">Throw the pollen in!</div>
-<svg viewBox="0 0 220 220" width="220" height="220" class="hive-svg">
+<div class="hive" id="hive" aria-hidden="true"><div class="hive-score" id="hiveScore">Throw 4 pollen into the basket!</div>
+<svg viewBox="0 0 220 220" width="440" height="440" class="hive-svg">
   <line x1="100" y1="128" x2="28" y2="214"/><line x1="120" y1="128" x2="192" y2="214"/>
-  <line x1="20" y1="214" x2="200" y2="214" class="hv-base"/><rect x="16" y="210" width="8" height="8" class="hv-foot"/><rect x="196" y="210" width="8" height="8" class="hv-foot"/>
+  <line x1="20" y1="214" x2="200" y2="214"/><rect x="16" y="210" width="8" height="8" class="hv-foot"/><rect x="196" y="210" width="8" height="8" class="hv-foot"/>
   <rect x="94" y="96" width="32" height="32" class="hv-box"/>
-  <polygon points="22.99,136.57 1.86,91.26 48.99,69.28 70.12,114.6" class="hv-cell"/>
-  <polygon points="149.88,77.4 128.75,32.09 175.87,10.11 197.01,55.43" class="hv-cell hv-raised"/>
-  <line x1="128.75" y1="32.09" x2="175.87" y2="10.11" class="hv-mouth"/>
-  <line x1="19.37" y1="138.26" x2="200.63" y2="53.74" class="hv-plank"/>
+  <g id="hvRot" transform="rotate(25 110 96)">
+    <rect x="14" y="46" width="52" height="50" class="hv-cell hv-raised" stroke="none"/>
+    <polyline points="14,46 66,46 66,96" />
+    <line x1="14" y1="46" x2="14" y2="96" class="hv-mouth"/>
+    <rect x="154" y="46" width="52" height="50" class="hv-cell"/>
+    <line x1="10" y1="96" x2="210" y2="96" class="hv-plank"/>
+  </g>
   <circle cx="110" cy="96" r="3.5" class="hv-pivot"/>
 </svg>
 </div>
@@ -1158,33 +1161,58 @@ load();
   const solids = () => ['sup', 'supOpen'].map(id => document.getElementById(id)).filter(e => e && !e.hidden).map(e => e.getBoundingClientRect());
 
 
-  // ---- the little hive in the Parameters band (local coords in a 220 x 220 box, scaled to its on-screen size)
-  const HP = [110, 96], HU = [0.9063, -0.4226], HN = [-0.4226, -0.9063], CH = 50, CELLS = [[-96, -44], [44, 96]];
-  const hpt = (a, t) => [HP[0] + a * HU[0] + t * HN[0], HP[1] + a * HU[1] + t * HN[1]];
-  const SEGS = [[...hpt(-100, 0), ...hpt(100, 0), 2]];
-  for (const [a0, a1] of CELLS) SEGS.push([...hpt(a0, 0), ...hpt(a0, CH), 1], [...hpt(a1, 0), ...hpt(a1, CH), 1]);
-  SEGS.push([94, 96, 94, 128, 1], [126, 96, 126, 128, 1], [94, 128, 126, 128, 1], [100, 128, 28, 214, 1], [120, 128, 192, 214, 1], [20, 214, 200, 214, 1]);
-  let hr = null, hk = 1;
+  // ---- the little hive in the Parameters band. Local coords are a 220 x 220 box (scaled to its on-screen size).
+  // The plank and both baskets are drawn level and rotated by phi about the pivot (HP). Only the raised basket (left)
+  // is used: it is open on its outer side. Four pollen in it and the hive tips over, spills them and swings back.
+  const HP = [110, 96], PHI0 = 25, CAP = 4, BASK = { x0: 14, x1: 66, y0: 46, y1: 96 };
+  const ROT = [[10, 96, 210, 96, 2], [14, 46, 66, 46, 1], [66, 46, 66, 96, 1],            // plank; used basket lid + inner wall
+    [154, 46, 206, 46, 1], [154, 46, 154, 96, 1], [206, 46, 206, 96, 1]];                // closed (unused) basket
+  const FIX = [[94, 96, 94, 128, 1], [126, 96, 126, 128, 1], [94, 128, 126, 128, 1], [100, 128, 28, 214, 1], [120, 128, 192, 214, 1], [20, 214, 200, 214, 1]];
+  const hvRot = document.getElementById('hvRot');
+  let hr = null, hk = 1, phi = PHI0, phase = 'idle', pt0 = 0, tipped = false;
+  const rot = (x, y, deg) => { const c = Math.cos(deg * Math.PI / 180), sn = Math.sin(deg * Math.PI / 180), dx = x - HP[0], dy = y - HP[1];
+    return [HP[0] + dx * c - dy * sn, HP[1] + dx * sn + dy * c]; };
+  const toW = ([x, y]) => [hr.left + x * hk, hr.top + y * hk];
   const hiveRect = () => { if (!hive || hive.hidden) return null; const r = hive.querySelector('svg').getBoundingClientRect();
-    return r.width && r.bottom > -100 && r.top < H() + 100 ? r : null; };
+    return r.width && r.bottom > -200 && r.top < H() + 200 ? r : null; };
   function collideSeg(b, x1, y1, x2, y2, th) {
     const ex = x2 - x1, ey = y2 - y1, L2 = ex * ex + ey * ey, tt = Math.max(0, Math.min(1, ((b.x - x1) * ex + (b.y - y1) * ey) / L2));
     const cx = x1 + ex * tt, cy = y1 + ey * tt; let dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy); const rr = R + th;
     if (d >= rr) return; if (d < 1e-3) { dx = -ey; dy = ex; d = Math.hypot(dx, dy); }
     const nx = dx / d, ny = dy / d; b.x = cx + nx * rr; b.y = cy + ny * rr;
     const vn = b.vx * nx + b.vy * ny; if (vn < 0) { b.vx -= (1 + E_WALL) * vn * nx; b.vy -= (1 + E_WALL) * vn * ny; b.vx *= 0.92; b.vy *= 0.92; } }
-  const inCell = b => { const lx = (b.x - hr.left) / hk - HP[0], ly = (b.y - hr.top) / hk - HP[1], a = lx * HU[0] + ly * HU[1], t = lx * HN[0] + ly * HN[1], m = 0.5 * R / hk;
-    return CELLS.findIndex(([a0, a1]) => a > a0 + m && a < a1 - m && t > 0 && t < CH - 4); };
-  const restack = () => { for (let c = 0; c < CELLS.length; c++) balls.filter(o => o.cell === c).forEach((o, i) => { o.slot = i; });
+  function hiveSegs() { const out = [];
+    for (const g of ROT) { const [a1, b1] = toW(rot(g[0], g[1], phi)), [a2, b2] = toW(rot(g[2], g[3], phi)); out.push([a1, b1, a2, b2, g[4] * hk]); }
+    for (const g of FIX) { const [a1, b1] = toW([g[0], g[1]]), [a2, b2] = toW([g[2], g[3]]); out.push([a1, b1, a2, b2, g[4] * hk]); }
+    return out; }
+  // ball centre in the level basket frame
+  const inBasket = b => { const [lx, ly] = rot((b.x - hr.left) / hk, (b.y - hr.top) / hk, -phi), r = R / hk;
+    return lx > BASK.x0 + 0.8 * r && lx < BASK.x1 && ly > BASK.y0 && ly < BASK.y1; };
+  const restack = () => { balls.filter(o => o.cell != null).forEach((o, i) => { o.slot = i; });
     const k = balls.filter(o => o.cell != null).length;
-    score.textContent = k === N ? 'All four pollen in the hive!' : k ? `In the hive: ${k} / ${N}` : 'Throw the pollen in!'; };
+    score.textContent = tipped ? 'Tipped over!' : k ? `In the hive: ${k} / ${CAP}` : 'Throw 4 pollen into the basket!'; };
+  function slotLocal(i) { const r = R / hk + 0.8, col = i % 2, row = Math.floor(i / 2);
+    return [BASK.x1 - r - col * 2 * r, BASK.y1 - r - row * 2 * r]; }
   function placeAttached() { for (const b of balls) if (b.cell != null) {
     if (!hr) { b.x = -1e4; continue; }
-    const [a0, a1] = CELLS[b.cell], [lx, ly] = hpt((a0 + a1) / 2, R / hk + 1.5 + b.slot * D / hk);
-    b.x = hr.left + lx * hk; b.y = hr.top + ly * hk; b.vx = b.vy = 0; } }
+    [b.x, b.y] = toW(rot(...slotLocal(b.slot), phi)); b.vx = b.vy = 0; } }
+  const ease = t => t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+  function updateTip(now) {   // phase: idle -> tip (0.45 s) -> hold (0.7 s) -> back (1.4 s, slight overshoot)
+    const t = (now - pt0) / 1000;
+    if (phase === 'tip') { const f = Math.min(1, t / 0.45), prev = phi; phi = PHI0 - 2 * PHI0 * f * f;
+      if (phi < 8) spill((phi - prev) / 0.016);
+      if (f >= 1) { phase = 'hold'; pt0 = now; } }
+    else if (phase === 'hold') { if (t > 0.7) { phase = 'back'; pt0 = now; } }
+    else if (phase === 'back') { const f = Math.min(1, t / 1.4); phi = -PHI0 + 2 * PHI0 * ease(f) + 4 * Math.sin(f * Math.PI) * (1 - f);
+      if (f >= 1) { phi = PHI0; phase = 'idle'; tipped = false; restack(); } }
+    if (hvRot) hvRot.setAttribute('transform', `rotate(${phi.toFixed(2)} 110 96)`); }
+  function spill(wDeg) {   // let go of every ball in the basket, flung with the basket's swing and out of its open side
+    const w = wDeg * Math.PI / 180, ux = Math.cos(phi * Math.PI / 180), uy = Math.sin(phi * Math.PI / 180);
+    for (const b of balls) if (b.cell != null) { const rx = b.x - (hr.left + HP[0] * hk), ry = b.y - (hr.top + HP[1] * hk);
+      b.cell = null; b.vx = -w * ry - 260 * ux; b.vy = w * rx - 260 * uy; } }
   function placeHive() { if (!hive) return; const sec = document.getElementById('paramBand'), wrap = sec.querySelector('.wrap');
     const gutter = wrap.getBoundingClientRect().left - sec.getBoundingClientRect().left;
-    if (gutter >= 250) { if (hive.parentNode !== sec) sec.append(hive); hive.classList.remove('inflow'); hive.style.left = Math.round((gutter - 220) / 2) + 'px'; }
+    if (gutter >= 470) { if (hive.parentNode !== sec) sec.append(hive); hive.classList.remove('inflow'); hive.style.left = Math.round((gutter - 440) / 2) + 'px'; }
     else { if (hive.parentNode !== wrap) wrap.append(hive); hive.classList.add('inflow'); hive.style.left = ''; } }
   placeHive(); addEventListener('resize', placeHive);
 
@@ -1212,7 +1240,7 @@ load();
     if (vn < 0) { b.vx -= (1 + E_WALL) * vn * nx; b.vy -= (1 + E_WALL) * vn * ny; }
   }
   function step(dt) {
-    const w = W(), h = H(), boxes = solids();
+    const w = W(), h = H(), boxes = solids(), segs = hr ? hiveSegs() : [];
     for (const b of balls) {
       if (b.cell != null) continue;
       if (b.held) { const nx = px - b.held.dx, ny = py - b.held.dy; b.vx = (nx - b.x) / dt; b.vy = (ny - b.y) / dt; b.x = nx; b.y = ny; }
@@ -1232,8 +1260,9 @@ load();
       if (b.y > h - R) { b.y = h - R; if (b.vy > 0) b.vy = b.vy > 60 ? -b.vy * E_WALL : 0;
         b.vx *= Math.exp(-ROLL * dt); }   // rolling resistance on the floor
       if (!b.held) for (const r of boxes) collideBox(b, r);
-      if (!b.held && hr) { for (const g of SEGS) collideSeg(b, hr.left + g[0] * hk, hr.top + g[1] * hk, hr.left + g[2] * hk, hr.top + g[3] * hk, g[4] * hk);
-        const c = inCell(b); if (c >= 0) { b.cell = c; b.slot = 99; restack(); placeAttached();
+      if (!b.held && hr) { for (const g of segs) collideSeg(b, ...g);
+        if (phase === 'idle' && inBasket(b)) { b.cell = 0; b.slot = 99; restack(); placeAttached();
+          if (balls.filter(o => o.cell != null).length >= CAP) { phase = 'tip'; pt0 = performance.now(); tipped = true; restack(); }
           score.classList.add('pop'); clearTimeout(score._t); score._t = setTimeout(() => score.classList.remove('pop'), 600); } }
     }
     // ball-ball
@@ -1259,13 +1288,13 @@ load();
       const lag = Math.max(-30, Math.min(30, sv * 0.2));   // the balls are carried part of the way with the page
       if (Math.abs(lag) > 0.3) for (const b of balls) if (!b.held && b.cell == null) { b.y -= lag; b.vy = Math.min(b.vy, 0) - lag / dt * 0.08; }
     } else lastY = scrollY;
-    hr = hiveRect(); hk = hr ? hr.width / 220 : 1; placeAttached();
+    hr = hiveRect(); hk = hr ? hr.width / 220 : 1; updateTip(t); placeAttached();
     const n = 3; for (let i = 0; i < n; i++) step(dt / n);
     for (const b of balls) b.el.style.transform = `translate(${(b.x - R).toFixed(1)}px,${(b.y - R).toFixed(1)}px) rotate(${b.a.toFixed(3)}rad)`;
     requestAnimationFrame(frame);
   }
   let enabled = true;
-  window.deflectToys = on => { enabled = on; if (hive) hive.hidden = !on; for (const [i, b] of balls.entries()) { b.el.hidden = !on; b.held = null; b.cell = null;
+  window.deflectToys = on => { enabled = on; phase = 'idle'; phi = PHI0; tipped = false; if (hvRot) hvRot.setAttribute('transform', `rotate(${PHI0} 110 96)`); if (hive) hive.hidden = !on; for (const [i, b] of balls.entries()) { b.el.hidden = !on; b.held = null; b.cell = null;
       if (on) { b.x = W() * (0.32 + i * 0.07); b.y = R + i * 30; b.vx = (i - 1.5) * 30; b.vy = 0; } } last = 0; lastY = scrollY; sv = 0; restack(); };
   requestAnimationFrame(frame);
 })();
