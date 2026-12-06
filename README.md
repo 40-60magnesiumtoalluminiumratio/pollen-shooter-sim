@@ -18,7 +18,7 @@ Or open `index.html` in any browser. It's a single file with no install or serve
 
 ## What it does
 
-- **Shooter cross-section:** the feed and launch, animated on top of our CAD sketch. Drag the purple deflector to move or re-angle it.
+- **Shooter cross-section:** the feed and launch, animated. **Upload CAD image** puts your own shooter drawing behind it (kept in your browser, never uploaded anywhere); **Align to CAD** lets you move and zoom the image and drag the parts onto it: deflector pivot, end and angle, wheel diameter, star wheel, storage (with the transfer and gate), turret ring and frame. Dragging the deflector or wheels changes the physics; the rest is only for the animation.
 - **Field side view:** the full flight to the hive, with predicted path, traces and results (scored, bounced out, rim, short, long).
 - **Roller speed graph:** how far the wheel rpm drops between back-to-back shots, and how long the HD Hex motors take to recover.
 - **Tuning map:** sweeps wheel rpm against distance, deflector angle or exit height. It produces a distance → rpm Java table for the TeleOp.

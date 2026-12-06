@@ -65,6 +65,12 @@ pre{overflow-x:auto;background:var(--plane);padding:12px;border-radius:4px;font-
 .center{container-type:inline-size;min-width:0}
 @container (max-width:900px){.stage,.lower{grid-template-columns:minmax(0,1fr)}#f1{aspect-ratio:auto;min-height:380px}}
 body.basic .adv{display:none!important}
+.btnl{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:4px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center}
+#cadFile:focus-visible+.btnl,.btnl:focus-within{outline:3px solid var(--yel)}
+.align{background:var(--plane);border-left:3px solid #5b2bd6;border-radius:4px;padding:12px 14px;margin:0 0 14px;font-size:14px}
+.alrow{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}.alrow label{display:grid;gap:2px;font-size:13px;color:var(--mute);min-width:180px}
+.alrow input[type=range]{accent-color:#5b2bd6}
+#f1.aligning{outline:2px dashed #5b2bd6;outline-offset:-2px}
 .mag{display:inline-flex;align-items:center;gap:7px;padding:0 10px;border:1px solid var(--line);border-radius:4px;min-height:44px}
 .mag .mb{width:32px;height:32px;min-height:0;padding:0;border-radius:50%;font-size:13px;font-weight:600;border:2px solid #7a6d00;background:#ffe600;color:#111}
 .mag .mb.nec{background:#d62828;border-color:#6e1010;color:#fff}
@@ -122,7 +128,7 @@ body.basic .adv{display:none!important}
 <li>All shooter positions are measured from the <b>hole centre</b>: the midpoint between the two wheel axles, on the turret's axis. Each ball then leaves the wheels at its own exit point above that, where the gap between the wheels has opened to the ball's size. With wheel centres 141 mm apart, a 71 mm pollen leaves 12 mm above the hole centre and a 91 mm nectar 41 mm above it. The deflector stays put when you switch balls, so the nectar meets it sooner.</li>
 <li>The deflector is a 104 mm plate set at 76° (the angle you're running). Its hinge is 55 mm behind and 79 mm above the hole centre (67 mm above where pollen leaves; the CAD's 62 mm behind would miss the ball at 76°), which matches the robot. The hole centre is 20.8 cm above the tiles, from the 22 cm pollen exit height measured on the robot.</li>
 <li>Nectar is drawn red. It is 91 mm across, so it gets squeezed about 11 mm per side between wheels that leave a 69 mm gap at rest. It weighs 41 g. Its grip is set as a percentage of pollen's grip (100% = the same) and is still a guess: calibrate it with ball 1 set to nectar.</li>
-<li>The transfer path is drawn from your cross-section at 0.351 mm per pixel and is only for the animation. Ball-to-ball collisions are ignored.</li>
+<li>The storage, gate, star wheel, transfer path, turret ring and frame in the cross-section are only for the animation: move them onto your own CAD with Align to CAD. The wheels' height is their diameter and the deflector is the real one, so dragging those changes the physics. Ball-to-ball collisions are ignored.</li>
 </ul>
 </aside>
 <aside class="side side-r" id="reviews" aria-label="Reviews">
@@ -154,7 +160,7 @@ body.basic .adv{display:none!important}
 
 <main class="band" style="padding-top:0"><div class="wrap">
 <section class="stage">
-  <div class="fig" id="f1"><canvas id="c1" aria-label="Shooter cross-section"></canvas><span class="cap">Shooter cross-section from your CAD · your sketch behind</span></div>
+  <div class="fig" id="f1"><canvas id="c1" aria-label="Shooter cross-section"></canvas><span class="cap" id="cap1">Shooter cross-section · upload your CAD to trace over it</span></div>
   <div class="fig" id="f2"><canvas id="c2" aria-label="Field side view"></canvas><span class="cap">Field side view (hive from the official CAD) · dashed = predicted path at target rpm (one per ball type loaded)</span></div>
 </section>
 <div class="bar">
@@ -172,7 +178,17 @@ body.basic .adv{display:none!important}
     <button type="button" class="mb" data-i="0">1</button><button type="button" class="mb" data-i="1">2</button><button type="button" class="mb" data-i="2">3</button><button type="button" class="mb" data-i="3">4</button>
   </div>
   <button id="bClr">Clear traces</button>
-  <label class="chk"><input type="checkbox" id="ov" checked>CAD overlay</label>
+  <label class="btnl" for="cadFile" tabindex="0" id="cadLbl">Upload CAD image</label><input type="file" id="cadFile" accept="image/*" hidden>
+  <button id="bAlign" aria-pressed="false">Align to CAD</button>
+  <label class="chk"><input type="checkbox" id="ov" checked>Show CAD image</label>
+</div>
+<div class="align" id="alignBar" hidden>
+  <p style="margin:0 0 8px"><b>Align mode.</b> Drag the shooter parts onto your CAD: deflector (pivot, end and body), wheel top or bottom edge (diameter), star wheel, storage (moves the transfer and gate with it), turret ring and frame. Drag empty space to move the image; scroll over it to zoom.</p>
+  <div class="alrow">
+    <label>Image width <span class="unit">(mm)</span><input type="range" id="imgW" min="40" max="1000" step="1"></label>
+    <label>Image opacity<input type="range" id="imgO" min="0.05" max="1" step="0.05"></label>
+    <button id="bLayReset">Reset part positions</button><button id="bImgDel">Remove image</button><span id="cadMsg" class="unit" role="status"></span>
+  </div>
 </div>
 <div class="stats" id="stats"></div>
 </div></main>
@@ -231,7 +247,7 @@ body.basic .adv{display:none!important}
 <script>
 {
 const $ = id => document.getElementById(id);
-const CAD = new Image(); CAD.src = "CADURI";
+let CAD = null;   // the visitor's own CAD image (uploaded, kept in this browser)
 const SL = [
  ['Shooter', [
   ['rpm','Roller target speed',500,6000,50,'rpm'],['eta','Grip efficiency (exit ÷ roller surface speed)',0.2,1,0.01,''],
@@ -299,6 +315,7 @@ SL.forEach(g => g[1].forEach(d => { const k = d[0];
 }));
 
 let Wd, Wk, preview, previews = [];
+function saveP() { try { localStorage.setItem('deflectorSim10', JSON.stringify(P)); } catch (e) {} }
 const kindsLoaded = () => [...new Set(P.mag.slice(0, P.nBalls))];
 function rebuild(k) {
   ensureMag();
@@ -312,15 +329,20 @@ function rebuild(k) {
   if (!flying.length && !inRoll.length) showStats(preview, null, true);
 }
 
-// ---------- transfer path (shooter-local metres: origin = ball centre leaving the roller nip)
-const path = (() => { const pts = [];   // from your shooter CAD (mm → m), origin = ball centre leaving the wheels
-  for (let i = 0; i <= 20; i++) pts.push([0.25 - 0.165 * i / 20, -0.1145]);
+// ---------- layout of the drawn parts (metres, drawing frame: origin DR above the hole centre). Moved in Align mode.
+const LAY0 = { frame: [0, 0], ring: [0, 0], storage: [0, 0], star: [0, 0] };
+function lay(k) { if (!P.lay || typeof P.lay !== 'object') P.lay = {}; const v = P.lay[k]; return Array.isArray(v) && v.length === 2 && v.every(isFinite) ? v : LAY0[k]; }
+// transfer path (animation only): runs through the storage, past the gate, curves up into the wheels
+let path;
+function buildPath() { const [dx, dy] = lay('storage'), pts = [], y0 = -0.1145 + dy, x0 = 0.25 + dx, xb = 0.085 + dx;
+  for (let i = 0; i <= 20; i++) pts.push([x0 + (xb - x0) * i / 20, y0]);
   for (let i = 1; i <= 30; i++) { const t = i / 30, a = (1 - t) ** 2, b = 2 * t * (1 - t), c = t * t;
-    pts.push([a * 0.085 + b * 0.0 + c * 0, a * -0.1145 + b * -0.125 + c * -0.05]); }
+    pts.push([a * xb + b * 0.0 + c * 0, a * y0 + b * Math.min(-0.06, y0 - 0.0105) + c * -0.05]); }
   for (let i = 1; i <= 5; i++) pts.push([0, -0.05 + 0.026 * i / 5]);
   for (let i = 1; i <= 6; i++) pts.push([0, -0.024 + 0.024 * i / 6]);
-  const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  return { pts, s, gate: s[20], grab: s[55], end: s[s.length - 1] }; })();
+  const S = [0]; for (let i = 1; i < pts.length; i++) S.push(S[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  path = { pts, s: S, gate: S[20], grab: S[55], end: S[S.length - 1] }; }
+buildPath();
 function posAt(s) { const S = path.s; let i = 1; while (i < S.length - 1 && S[i] < s) i++;
   const t = Math.max(0, Math.min(1, (s - S[i - 1]) / (S[i] - S[i - 1] || 1))), a = path.pts[i - 1], b = path.pts[i];
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
@@ -418,25 +440,28 @@ function drawShooter() {
   const [g, w, h] = fitCanvas($('c1')); g.clearRect(0, 0, w, h);
   const ey = Wd.holeY + DR, top = Math.max(0.19, (Wd.def.B[1] - ey) + 0.03, (Wd.def.A[1] - ey) + 0.03);
   const k = k1 = cam(w, h, -0.125, 0.235, -0.165, top, 14), X = k.X, Y = k.Y, s = k.s;
-  if ($('ov').checked && CAD.complete && CAD.naturalWidth) { const mpp = 0.000351;
-    g.globalAlpha = 0.32; g.drawImage(CAD, X(-295 * mpp), Y(462.8 * mpp), 1001 * mpp * s, 945 * mpp * s); g.globalAlpha = 1; }
-  g.lineWidth = 1; g.strokeStyle = C.line; g.strokeRect(X(-0.097), Y(0.048), 0.308 * s, 0.195 * s);
+  const im = cadPos();
+  if ($('ov').checked && CAD && im) { g.globalAlpha = im.o; g.drawImage(CAD, X(im.x), Y(im.y), CAD.naturalWidth * im.mpp * s, CAD.naturalHeight * im.mpp * s); g.globalAlpha = 1; }
+  else if (!CAD) { g.font = '13px "Hanken Grotesk",sans-serif'; g.fillStyle = C.mute; g.textAlign = 'left'; g.fillText('Upload a CAD image to trace your shooter over it', 12, h - 14); }
+  const sel = n => aligning && hov === n;   // highlight the part under the pointer in Align mode
+  { const [dx, dy] = lay('frame'); g.lineWidth = sel('frame') ? 2.5 : 1; g.strokeStyle = sel('frame') ? '#5b2bd6' : C.line; g.strokeRect(X(-0.097 + dx), Y(0.048 + dy), 0.308 * s, 0.195 * s); }
   // turret ring + gear (the ball rises up its centre)
-  g.fillStyle = C.conc; g.fillRect(X(-0.0725), Y(0.0568), 0.145 * s, 0.0253 * s); g.clearRect(X(-0.04), Y(0.0568), 0.08 * s, 0.0253 * s);
-  label(g, 'turret ring', X(0.078), Y(0.045));
+  { const [dx, dy] = lay('ring'); g.fillStyle = sel('ring') ? 'rgba(91,43,214,.35)' : C.conc; g.fillRect(X(-0.0725 + dx), Y(0.0568 + dy), 0.145 * s, 0.0253 * s); g.clearRect(X(-0.04 + dx), Y(0.0568 + dy), 0.08 * s, 0.0253 * s);
+    label(g, 'turret ring', X(0.078 + dx), Y(0.045 + dy)); }
   // storage (green), gate, transfer (orange), star wheel
-  g.strokeStyle = '#2bb84a'; g.lineWidth = 2; g.strokeRect(X(0.065), Y(-0.055), 0.146 * s, 0.095 * s); label(g, 'storage', X(0.205), Y(-0.065), 'right');
-  g.setLineDash([6, 5]); g.strokeStyle = '#f59e0b'; g.lineWidth = 2.5; g.beginPath(); path.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.stroke(); g.setLineDash([]);
-  label(g, 'transfer', X(-0.02), Y(-0.15), 'right');
-  const gx = 0.047, ga = -Math.PI / 2 + gate * 1.2; g.strokeStyle = C.ink; g.lineWidth = 3; g.beginPath();
-  g.moveTo(X(gx), Y(-0.072)); g.lineTo(X(gx + Math.cos(ga) * 0.06), Y(-0.072 + Math.sin(ga) * 0.06)); g.stroke(); label(g, gate > 0.5 ? 'gate open' : 'gate', X(gx), Y(-0.062), 'center');
-  { const cx = 0.060, cy = -0.037, rr = 0.0175, th = intake ? simT * 25 : 0; g.strokeStyle = '#4f7cac'; g.lineWidth = 2; g.beginPath(); g.arc(X(cx), Y(cy), rr * s, 0, 7); g.stroke();
+  { const [dx, dy] = lay('storage'); g.strokeStyle = '#2bb84a'; g.lineWidth = sel('storage') ? 4 : 2; g.strokeRect(X(0.065 + dx), Y(-0.055 + dy), 0.146 * s, 0.095 * s); label(g, 'storage', X(0.205 + dx), Y(-0.065 + dy), 'right');
+    g.setLineDash([6, 5]); g.strokeStyle = '#f59e0b'; g.lineWidth = 2.5; g.beginPath(); path.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.stroke(); g.setLineDash([]);
+    label(g, 'transfer', X(-0.02), Y(-0.15 + Math.min(0, dy)), 'right');
+    const gx = 0.047 + dx, gy = -0.072 + dy, ga = -Math.PI / 2 + gate * 1.2; g.strokeStyle = C.ink; g.lineWidth = 3; g.beginPath();
+    g.moveTo(X(gx), Y(gy)); g.lineTo(X(gx + Math.cos(ga) * 0.06), Y(gy + Math.sin(ga) * 0.06)); g.stroke(); label(g, gate > 0.5 ? 'gate open' : 'gate', X(gx), Y(gy + 0.01), 'center'); }
+  { const [dx, dy] = lay('star'), cx = 0.060 + dx, cy = -0.037 + dy, rr = 0.0175, th = intake ? simT * 25 : 0; g.strokeStyle = sel('star') ? '#5b2bd6' : '#4f7cac'; g.lineWidth = 2; g.beginPath(); g.arc(X(cx), Y(cy), rr * s, 0, 7); g.stroke();
     for (let q = 0; q < 6; q++) { const a = th + q * Math.PI / 3; g.beginPath(); g.moveTo(X(cx), Y(cy)); g.lineTo(X(cx + Math.cos(a) * rr), Y(cy + Math.sin(a) * rr)); g.stroke(); } }
-  // wheels (red): two 72 mm wheels either side of the ball, seen edge-on; stripes move at surface speed
-  g.fillStyle = 'rgba(214,40,40,.15)'; g.fillRect(X(-0.014), Y(0.024), 0.028 * s, 0.072 * s); g.strokeStyle = '#d62828'; g.lineWidth = 2; g.strokeRect(X(-0.014), Y(0.024), 0.028 * s, 0.072 * s);
-  { const v = surf(rpmOf(rl.L), P), off = (simT * v) % 0.012; g.lineWidth = 1; g.beginPath();
-    for (let yy = -0.048 + off; yy < 0.024; yy += 0.012) { g.moveTo(X(-0.014), Y(yy)); g.lineTo(X(0.014), Y(yy)); } g.stroke(); }
-  label(g, `2 × 72 mm wheels · ${Math.round(rpmOf(rl.L))} rpm`, X(0.02), Y(-0.012));
+  // wheels (red): seen edge-on either side of the ball, centred on the hole; height = wheel diameter; stripes move at surface speed
+  { const R = P.rollerD / 2000, yt = -DR + R, yb = -DR - R;
+    g.fillStyle = 'rgba(214,40,40,.15)'; g.fillRect(X(-0.014), Y(yt), 0.028 * s, 2 * R * s); g.strokeStyle = sel('wheel') ? '#5b2bd6' : '#d62828'; g.lineWidth = sel('wheel') ? 3 : 2; g.strokeRect(X(-0.014), Y(yt), 0.028 * s, 2 * R * s);
+    const v = surf(rpmOf(rl.L), P), off = (simT * v) % 0.012; g.strokeStyle = '#d62828'; g.lineWidth = 1; g.beginPath();
+    for (let yy = yb + off; yy < yt; yy += 0.012) { g.moveTo(X(-0.014), Y(yy)); g.lineTo(X(0.014), Y(yy)); } g.stroke(); }
+  label(g, `2 × ${P.rollerD} mm wheels · ${Math.round(rpmOf(rl.L))} rpm`, X(0.02), Y(-0.012));
   { const hy = Y(-DR), ex = Y(Wd.exitY - ey), ks = kindsLoaded(); g.strokeStyle = C.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(0) - 7, hy); g.lineTo(X(0) + 7, hy); g.moveTo(X(0), hy - 7); g.lineTo(X(0), hy + 7); g.stroke();
     label(g, 'hole centre (0, 0)', X(-0.02), hy + 14, 'right');
     ks.forEach((kd, j) => { const W = Wk[kd], e = Y(W.exitY - ey); g.setLineDash([3, 3]); g.strokeStyle = kd === 'nectar' ? '#d62828' : C.ink; g.beginPath(); g.moveTo(X(-0.016), e); g.lineTo(X(0.016), e); g.stroke(); g.setLineDash([]);
@@ -449,7 +474,7 @@ function drawShooter() {
   g.beginPath(); g.moveTo(X(A[0]), Y(A[1] - ey)); g.lineTo(X(B[0]), Y(B[1] - ey)); g.stroke(); g.lineCap = 'butt';
   g.fillStyle = C.bg; g.strokeStyle = '#5b2bd6'; g.lineWidth = 2; g.beginPath(); g.arc(X(A[0]), Y(A[1] - ey), 6, 0, 7); g.fill(); g.stroke();
   g.beginPath(); g.arc(X(B[0]), Y(B[1] - ey), 7, 0, 7); g.fillStyle = '#5b2bd6'; g.fill();
-  label(g, `deflector ${P.defAngle.toFixed(1)}° — drag`, X(B[0]) + 12, Y(B[1] - ey) + 4);
+  label(g, `deflector ${P.defAngle.toFixed(1)}° · ${P.defLen} mm — drag`, X(B[0]) + 12, Y(B[1] - ey) + 4);
   for (const q of queue) { const p = posAt(q.s), k = kindOf(q); ball(g, X(p[0]), Y(p[1]), Wk[k].r * s, k); }
   for (const q of inRoll) { const p = posAt(q.s); ball(g, X(p[0]), Y(p[1]), Wk[q.kind].r * s, q.kind); }
   for (const b of flying) ball(g, X(b.x), Y(b.y - ey), Wk[b.kind].r * s, b.kind);
@@ -462,21 +487,90 @@ function drawShooter() {
     g.fillStyle = '#fff'; g.textAlign = 'left'; g.save(); g.beginPath(); g.rect(12, h - 40, tw, 28); g.clip(); g.fillText(msg, 20, h - 21); g.restore();
   }
 }
-// drag the deflector
-let drag = null;
-function lp(e) { const rc = $('c1').getBoundingClientRect(); return [e.clientX - rc.left, e.clientY - rc.top]; }
-function hitDef(px, py) { const ey = Wd.holeY + DR, A = Wd.def.A, B = Wd.def.B, ax = k1.X(A[0]), ay = k1.Y(A[1] - ey), bx = k1.X(B[0]), by = k1.Y(B[1] - ey);
+// ---------- dragging: the deflector always; in Align mode every part, and the CAD image
+let drag = null, aligning = false, hov = null;
+const cv = $('c1');
+function lp(e) { const rc = cv.getBoundingClientRect(); return [e.clientX - rc.left, e.clientY - rc.top]; }
+function nearSeg(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(px - ax - t * dx, py - ay - t * dy); }
+function inBox(px, py, x0, y0, x1, y1) { const X = k1.X, Y = k1.Y; return px >= Math.min(X(x0), X(x1)) - 6 && px <= Math.max(X(x0), X(x1)) + 6 && py >= Math.min(Y(y0), Y(y1)) - 6 && py <= Math.max(Y(y0), Y(y1)) + 6; }
+function onEdge(px, py, x0, y0, x1, y1) { const X = k1.X, Y = k1.Y, a = [X(x0), Y(y0)], b = [X(x1), Y(y1)];
+  return Math.min(nearSeg(px, py, a[0], a[1], b[0], a[1]), nearSeg(px, py, a[0], b[1], b[0], b[1]), nearSeg(px, py, a[0], a[1], a[0], b[1]), nearSeg(px, py, b[0], a[1], b[0], b[1])) < 7; }
+function hit(px, py) {
+  if (!k1) return null;
+  const ey = Wd.holeY + DR, A = Wd.def.A, B = Wd.def.B, ax = k1.X(A[0]), ay = k1.Y(A[1] - ey), bx = k1.X(B[0]), by = k1.Y(B[1] - ey);
+  if (Math.hypot(px - bx, py - by) < 14) return 'end';
   if (Math.hypot(px - ax, py - ay) < 14) return 'pivot';
-  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
-  return Math.hypot(px - ax - t * dx, py - ay - t * dy) < 14 ? 'angle' : null; }
-$('c1').addEventListener('pointerdown', e => { const [x, y] = lp(e); drag = hitDef(x, y); if (drag) { $('c1').setPointerCapture(e.pointerId); e.preventDefault(); } });
-$('c1').addEventListener('pointermove', e => { const [x, y] = lp(e);
-  if (!drag) { $('c1').style.cursor = hitDef(x, y) ? 'grab' : 'default'; return; }
-  const lx = k1.ix(x), ly = k1.iy(y);
-  if (drag === 'pivot') { P.defPx = Math.round(Math.max(-200, Math.min(100, lx * 1000))); P.defPy = Math.round(Math.max(-50, Math.min(300, (ly + DR) * 1000))); }
-  else { const a = Math.atan2(ly + DR - P.defPy / 1000, lx - P.defPx / 1000) * 180 / Math.PI; P.defAngle = Math.round(Math.max(20, Math.min(160, a)) * 2) / 2; }
-  syncUI(); rebuild(drag === 'pivot' ? 'defPx' : 'defAngle'); });
-$('c1').addEventListener('pointerup', () => drag = null);
+  if (nearSeg(px, py, ax, ay, bx, by) < 12) return 'angle';
+  if (!aligning) return null;
+  const R = P.rollerD / 2000, X = k1.X, Y = k1.Y;
+  if (px > X(-0.016) && px < X(0.016) && (Math.abs(py - Y(-DR + R)) < 8 || Math.abs(py - Y(-DR - R)) < 8)) return 'wheel';
+  { const [dx, dy] = lay('star'); if (Math.hypot(px - X(0.060 + dx), py - Y(-0.037 + dy)) < 0.0175 * k1.s + 6) return 'star'; }
+  { const [dx, dy] = lay('storage'); if (inBox(px, py, 0.065 + dx, -0.055 + dy, 0.211 + dx, -0.15 + dy) || inBox(px, py, 0.045 + dx, -0.075 + dy, 0.11 + dx, -0.13 + dy)) return 'storage'; }
+  { const [dx, dy] = lay('ring'); if (inBox(px, py, -0.0725 + dx, 0.0568 + dy, 0.0725 + dx, 0.0315 + dy)) return 'ring'; }
+  { const [dx, dy] = lay('frame'); if (onEdge(px, py, -0.097 + dx, 0.048 + dy, 0.211 + dx, -0.147 + dy)) return 'frame'; }
+  return CAD && cadPos() ? 'image' : null;
+}
+const clampOff = v => Math.max(-0.3, Math.min(0.3, v));
+cv.addEventListener('pointerdown', e => { const [x, y] = lp(e), what = hit(x, y); if (!what) return;
+  const lx = k1.ix(x), ly = k1.iy(y), im = cadPos();
+  drag = { what, lx, ly, off: ['frame', 'ring', 'storage', 'star'].includes(what) ? [...lay(what)] : null, im: im ? { ...im } : null };
+  cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+cv.addEventListener('pointermove', e => { const [x, y] = lp(e);
+  if (!drag) { const h = hit(x, y); if (h !== hov) hov = h; cv.style.cursor = h === 'image' ? 'move' : h ? 'grab' : 'default'; return; }
+  const lx = k1.ix(x), ly = k1.iy(y), w = drag.what;
+  if (w === 'pivot') { P.defPx = Math.round(Math.max(-200, Math.min(100, lx * 1000))); P.defPy = Math.round(Math.max(-50, Math.min(300, (ly + DR) * 1000))); syncUI(); rebuild('defPx'); }
+  else if (w === 'angle' || w === 'end') { const dx = lx - P.defPx / 1000, dy = ly + DR - P.defPy / 1000;
+    P.defAngle = Math.round(Math.max(20, Math.min(160, Math.atan2(dy, dx) * 180 / Math.PI)) * 2) / 2;
+    if (w === 'end') P.defLen = Math.round(Math.max(50, Math.min(300, Math.hypot(dx, dy) * 1000)));
+    syncUI(); rebuild(w === 'end' ? 'defLen' : 'defAngle'); }
+  else if (w === 'wheel') { P.rollerD = Math.round(Math.max(50, Math.min(100, Math.abs(ly + DR) * 2000))); syncUI(); rebuild('rollerD'); }
+  else if (drag.off) { P.lay = { ...(P.lay || {}), [w]: [clampOff(drag.off[0] + lx - drag.lx), clampOff(drag.off[1] + ly - drag.ly)] }; if (w === 'storage') buildPath(); saveP(); }
+  else if (w === 'image' && drag.im) { setCad({ x: drag.im.x + lx - drag.lx, y: drag.im.y + ly - drag.ly }); }
+});
+const endDrag = () => { drag = null; };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('pointerleave', () => { if (!drag) hov = null; });
+cv.addEventListener('wheel', e => { if (!aligning || !CAD || !cadPos()) return; e.preventDefault();
+  const [x, y] = lp(e), lx = k1.ix(x), ly = k1.iy(y), im = cadPos(), f = Math.exp(-e.deltaY * 0.0015);
+  const mpp = Math.max(1e-5, Math.min(0.01, im.mpp * f)), r = mpp / im.mpp;
+  setCad({ mpp, x: lx - (lx - im.x) * r, y: ly - (ly - im.y) * r }); }, { passive: false });
+
+// ---------- the visitor's CAD image: uploaded, shrunk to at most 1600 px, kept in this browser with its position
+const CK = 'deflectorSimCAD', CP = 'deflectorSimCADpos';
+let cadP = null;
+function cadPos() { return CAD && cadP ? cadP : null; }
+function cadMsg(t) { $('cadMsg').textContent = t || ''; }
+function setCad(ch) { cadP = { ...cadP, ...ch }; syncCadUI(); try { localStorage.setItem(CP, JSON.stringify(cadP)); } catch (e) {} }
+function syncCadUI() { const on = !!CAD; $('bImgDel').disabled = !on; $('imgW').disabled = !on; $('imgO').disabled = !on;
+  if (on && cadP) { $('imgW').value = Math.round(CAD.naturalWidth * cadP.mpp * 1000); $('imgO').value = cadP.o; }
+  $('cap1').textContent = on ? 'Shooter cross-section · your CAD behind' : 'Shooter cross-section · upload your CAD to trace over it'; }
+function useImage(url, pos) { const im = new Image(); im.onload = () => { CAD = im;
+    cadP = pos && isFinite(pos.mpp) ? pos : { mpp: 0.3 / im.naturalHeight, o: 0.35, x: 0.045 - 0.15 * im.naturalWidth / im.naturalHeight, y: 0.11 };
+    syncCadUI(); try { localStorage.setItem(CP, JSON.stringify(cadP)); } catch (e) {} };
+  im.onerror = () => cadMsg('That file could not be read as an image.'); im.src = url; }
+$('cadLbl').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('cadFile').click(); } });
+$('cadFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (!/^image\//.test(f.type)) { cadMsg('Choose an image file (PNG, JPEG, WebP…).'); return; }
+  const rd = new FileReader(); rd.onload = () => { const src = new Image(); src.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(src.naturalWidth, src.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(src.naturalWidth * k); c.height = Math.round(src.naturalHeight * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height);
+      const url = c.toDataURL('image/jpeg', 0.85);
+      let kept = true; try { localStorage.setItem(CK, url); } catch (err) { kept = false; }
+      useImage(url, null); setAlign(true);
+      cadMsg(kept ? 'Image loaded. Drag it or scroll to zoom, then drag the parts onto it.' : 'Image loaded, but it is too big to remember in this browser after a reload.'); };
+    src.onerror = () => cadMsg('That file could not be read as an image.'); src.src = rd.result; };
+  rd.readAsDataURL(f); });
+$('bImgDel').addEventListener('click', () => { CAD = null; cadP = null; try { localStorage.removeItem(CK); localStorage.removeItem(CP); } catch (e) {} syncCadUI(); cadMsg('Image removed.'); });
+$('imgW').addEventListener('input', e => { if (!CAD || !cadP) return; const im = cadP, cx = im.x + CAD.naturalWidth * im.mpp / 2, cy = im.y - CAD.naturalHeight * im.mpp / 2;
+  const mpp = +e.target.value / 1000 / CAD.naturalWidth; setCad({ mpp, x: cx - CAD.naturalWidth * mpp / 2, y: cy + CAD.naturalHeight * mpp / 2 }); });
+$('imgO').addEventListener('input', e => { if (cadP) setCad({ o: +e.target.value }); });
+$('bLayReset').addEventListener('click', () => { P.lay = {}; buildPath(); saveP(); cadMsg('Parts moved back to their default places.'); });
+function setAlign(on) { aligning = on; $('bAlign').setAttribute('aria-pressed', on); $('bAlign').textContent = on ? 'Done aligning' : 'Align to CAD';
+  $('alignBar').hidden = !on; $('f1').classList.toggle('aligning', on); hov = null; }
+$('bAlign').addEventListener('click', () => setAlign(!aligning));
+try { const u = localStorage.getItem(CK); if (u) useImage(u, JSON.parse(localStorage.getItem(CP) || 'null')); } catch (e) {}
+syncCadUI();
 
 // ---------- field view
 function drawField() {
@@ -608,7 +702,7 @@ $('bOne').addEventListener('click', () => startSeq(true));
 $('bRel').addEventListener('click', () => { if (seq.mode === 'none') reload(); });
 $('bIdle').addEventListener('click', e => { idleOn = !idleOn; e.currentTarget.setAttribute('aria-pressed', idleOn); e.currentTarget.textContent = idleOn ? 'Rollers idling' : 'Rollers off'; });
 $('bClr').addEventListener('click', () => { traces = []; landed = []; });
-$('bReset').addEventListener('click', () => { P = { ...DEFAULTS }; syncUI(); rebuild('reset'); reload(); });
+$('bReset').addEventListener('click', () => { const keep = { lay: P.lay, mag: P.mag }; P = { ...DEFAULTS, ...keep }; syncUI(); rebuild('reset'); reload(); });
 $('bMap').addEventListener('click', () => { if (!map.running) runMap(); });
 document.querySelectorAll('input[name=spd]').forEach(r => r.addEventListener('change', e => speed = +e.target.value));
 addEventListener('keydown', e => { if (e.target.closest('input,select,textarea,button')) return;
